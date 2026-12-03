@@ -4,7 +4,7 @@ global-styling:
     theme:
       css/styles.css: {}
   js:
-    scripts/uswds.min.js: {}
+    scripts/uswds-custom.min.js: {}
     scripts/uswds-init.min.js: {}
     scripts/newFooter.js: {}
     scripts/phoneForMobile.js: {}
@@ -13,7 +13,6 @@ global-styling:
     scripts/accessibleButtonLinks.js: {}
   dependencies:
     - core/drupal
-    - core/jquery
     - core/once
 
 wizard:
@@ -65,7 +64,6 @@ lazyLoadBgImage:
     scripts/lazyloadBgImage.js: {}
   dependencies:
     - core/drupal
-    - core/jquery
 
 modal:
   js:

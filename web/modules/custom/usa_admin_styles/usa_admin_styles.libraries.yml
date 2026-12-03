@@ -6,6 +6,10 @@ mylib:
 accordionButtonSubmitFix: 
   js:
     noSubmitOnAccordion.js: {}
+  dependencies:
+    - core/jquery
+    - core/drupal
+    - core/drupalSettings
 
 benefitsCategoryLanguageFilter: 
   js:
