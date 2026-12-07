@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 #
-# This script will attempt to create the cache service
+# Create the cache service, or bring an existing one up to the pinned engine
+# and version (in place). Safe to re-run: it does nothing if the service is
+# already up to date.
+#
+# Usage: bin/cloudgov/deploy-cache-service [--dryrun] <space>
+#   --dryrun  still reads the service's current state, but only prints the
+#             commands that would change it.
+#
 # The {} are for formatting only
 
 # we might be running in circleci
@@ -26,31 +33,142 @@ fi
 
 APP_SPACE=${1:-please-provide-space-name-as-first-argument}
 APP_SPACE=$(echo "$APP_SPACE" | tr '[:upper:]' '[:lower:]')
+# Target the space even in a dry run, so the state it reports is for this space.
 echo cf target -s $APP_SPACE
-$echo cf target -s $APP_SPACE &>/dev/null
+cf target -s $APP_SPACE &>/dev/null
 echo assertCurSpace $APP_SPACE
-$echo assertCurSpace $APP_SPACE
+assertCurSpace $APP_SPACE
 shift
 
 ## CACHE SERVICE
-# NB: the way to upgrade an aws-elasticache-redis instance (currently) is to
-# create a new one. Since we're storing truly ephemeral data in ours (drupal cache),
-# if we ever need to upgrade the redis version or switch to a different plan, this
-# is fine! The cms will identify this service by the "cache-service" tag, not its name.
-# To upgrade:
-#  1) Create a new service (this takes awhile)
-#  2) Add the "cache-service" tag to the new service and remove it from the old one
-#  3) Restart the cms app
-#  4) Delete the old service.
+# The aws-elasticache-redis service runs the Valkey engine (redis-compatible);
+# cloud.gov kept the service and plan names. CACHE_ENGINE/CACHE_ENGINE_VERSION
+# are the single source of truth: keep them matching local dev
+# (.docker/Dockerfile-cache).
+#
+# To upgrade, change the version below and run this script once per space.
+# Engine and version upgrades happen in place, keeping the binding and
+# credentials; this script runs `cf update-service ... -c <params>`, waits
+# for it to finish (about 15 minutes on dev), and checks the result with
+# `cf service cache-service --params`. Multi-node plans see only a brief
+# connection interruption. See
+# https://docs.cloud.gov/platform/services/aws-elasticache/
+#
+# If an upgrade goes wrong, Drupal falls back to database caching when no
+# cache-service is bound: `cf unbind-service cms cache-service`, then restart cms.
+#
+# Replacing the service outright (e.g. to rotate credentials) is also safe:
+# the data is ephemeral (drupal cache), and the cms finds the service by its
+# "cache-service" tag, not its name. Create the new service, move the
+# "cache-service" tag to it, restart the cms app, then delete the old service.
+
+CACHE_SERVICE_NAME=cache-service
+CACHE_ENGINE=valkey
+CACHE_ENGINE_VERSION=9.1
+CACHE_SERVICE_PARAMS="{\"engine\": \"${CACHE_ENGINE}\", \"engine_version\": \"${CACHE_ENGINE_VERSION}\"}"
+# Give up waiting on a create/update after this many seconds.
+CACHE_WAIT_LIMIT=${CACHE_WAIT_LIMIT:-5400}
+
+# Status of the service's last operation, e.g. "update in progress".
+cacheServiceStatus() {
+  cf service "${CACHE_SERVICE_NAME}" 2>/dev/null \
+    | sed -n 's/^[[:space:]]*status:[[:space:]]*//p' | head -1
+}
+
+# One string field from `cf service --params`, e.g. current_engine.
+cacheServiceParam() {
+  cf service "${CACHE_SERVICE_NAME}" --params 2>/dev/null \
+    | sed -n "s/.*\"$1\":[[:space:]]*\"\([^\"]*\)\".*/\1/p" | head -1
+}
+
+# Wait for the last operation to finish. Returns non-zero if it failed, if
+# the status can't be read several times running, or after CACHE_WAIT_LIMIT.
+waitForCacheService() {
+  local start=$SECONDS misses=0 status
+  while :; do
+    status=$(cacheServiceStatus)
+    case "$status" in
+      *"in progress"*)
+        misses=0
+        ;;
+      *succeeded*)
+        echo "${CACHE_SERVICE_NAME}: ${status}"
+        return 0
+        ;;
+      "")
+        misses=$((misses + 1))
+        if [ $misses -ge 5 ]; then
+          echo "ERROR: could not read the status of ${CACHE_SERVICE_NAME} (is cf still logged in?)"
+          return 1
+        fi
+        ;;
+      *)
+        echo "ERROR: ${CACHE_SERVICE_NAME} last operation: ${status}"
+        cf service "${CACHE_SERVICE_NAME}" | sed -n '/last operation/,/updated:/p'
+        return 1
+        ;;
+    esac
+    if [ $((SECONDS - start)) -ge $CACHE_WAIT_LIMIT ]; then
+      echo "ERROR: ${CACHE_SERVICE_NAME} still '${status}' after $((CACHE_WAIT_LIMIT / 60)) minutes"
+      return 1
+    fi
+    echo "  $(date '+%H:%M:%S') ${status:-status unavailable} ($(( (SECONDS - start) / 60 )) min so far)"
+    sleep 30
+  done
+}
+
 {
-  CACHE_SERVICE_NAME=cache-service
-  echo "Configuring Cache Service"
+  echo "Configuring Cache Service (${CACHE_ENGINE} ${CACHE_ENGINE_VERSION})"
   if existsCFService "${CACHE_SERVICE_NAME}" ; then
     echo ${CACHE_SERVICE_NAME} already created
+
+    # Don't start an update on top of an operation that is still running.
+    case "$(cacheServiceStatus)" in
+      *"in progress"*)
+        echo "${CACHE_SERVICE_NAME} has an operation in progress; waiting for it first"
+        if [ x$echo = x ]; then
+          waitForCacheService || exit 1
+        fi
+        ;;
+    esac
+
+    current_engine=$(cacheServiceParam current_engine)
+    current_version=$(cacheServiceParam current_redis_engine_version)
+    # Services created before Valkey report an empty current_engine.
+    echo "${CACHE_SERVICE_NAME} is running: ${current_engine:-redis} ${current_version:-(unknown version)}"
+
+    if [ "$current_engine" = "$CACHE_ENGINE" ] && [ "$current_version" = "$CACHE_ENGINE_VERSION" ]; then
+      echo "${CACHE_SERVICE_NAME} is up to date"
+    else
+      echo "${CACHE_SERVICE_NAME} will be upgraded in place to ${CACHE_ENGINE} ${CACHE_ENGINE_VERSION}."
+      echo "The binding and credentials stay the same; expect a brief connection interruption."
+      echo  cf update-service ${CACHE_SERVICE_NAME} -c "'${CACHE_SERVICE_PARAMS}'"
+      if [ x$echo = x ]; then
+        case "$APP_SPACE" in
+          *prod*|*prd*)
+            echo
+            echo "WARNING: ${APP_SPACE} is a PRODUCTION space."
+            echo
+            ;;
+        esac
+        if ! . "$SCRIPT_DIR/are-you-sure.sh"; then
+          echo "Aborted; ${CACHE_SERVICE_NAME} was not changed."
+          exit 1
+        fi
+        cf update-service ${CACHE_SERVICE_NAME} -c "${CACHE_SERVICE_PARAMS}"
+        retval=$?
+        if [ $retval -ne 0 ]; then
+          echo "ERROR: Could not update cache service (exit code: $retval)"
+          exit $retval
+        fi
+        echo "Waiting for the upgrade to finish (about 15 minutes on dev)..."
+        waitForCacheService || exit 1
+      fi
+    fi
   else
-    echo  cf create-service aws-elasticache-redis redis-3node-large ${CACHE_SERVICE_NAME} -t "cache-service"
-    $echo cf create-service aws-elasticache-redis redis-3node-large ${CACHE_SERVICE_NAME} -t "cache-service"
-    
+    echo  cf create-service aws-elasticache-redis redis-3node-large ${CACHE_SERVICE_NAME} -t "cache-service" -c "'${CACHE_SERVICE_PARAMS}'"
+    $echo cf create-service aws-elasticache-redis redis-3node-large ${CACHE_SERVICE_NAME} -t "cache-service" -c "${CACHE_SERVICE_PARAMS}"
+
     retval=$?
 
     if [ x$echo = x ]; then
@@ -68,9 +186,22 @@ shift
       sleep 20
     done
   fi
-  
+
   echo  cf delete-service-key ${CACHE_SERVICE_NAME} test-cache-ok -f
   $echo cf delete-service-key ${CACHE_SERVICE_NAME} test-cache-ok -f
+
+  # Confirm the service ended up on the pinned engine and version.
+  if [ x$echo = x ]; then
+    current_engine=$(cacheServiceParam current_engine)
+    current_version=$(cacheServiceParam current_redis_engine_version)
+    if [ "$current_engine" = "$CACHE_ENGINE" ] && [ "$current_version" = "$CACHE_ENGINE_VERSION" ]; then
+      echo "OK: ${CACHE_SERVICE_NAME} is running ${current_engine} ${current_version}"
+    else
+      echo "ERROR: ${CACHE_SERVICE_NAME} reports '${current_engine:-redis}' '${current_version}'," \
+        "expected '${CACHE_ENGINE}' '${CACHE_ENGINE_VERSION}'"
+      exit 1
+    fi
+  fi
 }
 
 ## DONE
