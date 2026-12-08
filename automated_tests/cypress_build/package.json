@@ -13,7 +13,7 @@
   "license": "ISC",
   "devDependencies": {
     "axe-core": "^4.11.2",
-    "cypress": "^15.18.1",
+    "cypress": "^15.21.2",
     "cypress-axe": "^1.7.0",
     "cypress-image-diff-js": "^2.8.0",
     "cypress-mochawesome-reporter": "^5.0.0",
