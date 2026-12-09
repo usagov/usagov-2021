@@ -13,6 +13,7 @@ exclude:
     - scripts/drush/publish_blog_posts.php
     - scripts/a11y
     - web/modules/custom/usagov_directories/utility
-    - web/core/modules/package_manager/tests/fixtures    
     - node_modules/**
     - .venv/**
+  global:
+    - web/core/modules/package_manager/tests/fixtures
