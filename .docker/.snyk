@@ -16,4 +16,4 @@ exclude:
     - node_modules/**
     - .venv/**
   global:
-    - web/core/modules/package_manager/tests/fixtures
+    - web/core/modules/package_manager/tests/fixtures/**
