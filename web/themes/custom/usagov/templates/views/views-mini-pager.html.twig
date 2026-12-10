@@ -12,9 +12,15 @@
  * - pagination_heading_level: The heading level to use for the pager.
  * - items: List of pager items.
  *
+ * uswds_base_preprocess_views_mini_pager() replaces items.current (an int
+ * from core) with an array of href/text/attributes when there is more than
+ * one page, so read the page number from either shape.
+ *
  * @see template_preprocess_views_mini_pager()
+ * @see uswds_base_preprocess_views_mini_pager()
  */
 #}
+{% set current = items.current.text ?? items.current %}
 {% if items.previous or items.next %}
   <nav role="navigation" aria-labelledby="{{ heading_id }}" class="usa-pagination" aria-label="Pagination Navigation">
     <{{ pagination_heading_level }} id="{{ heading_id }}" class="usa-sr-only">{{ 'Pagination'|t }}</{{ pagination_heading_level }}>
@@ -25,7 +31,7 @@
              class="usa-pagination__link usa-pagination__previous-page"
              title="{{ 'Go to previous page'|t }}"
              rel="prev"{{ items.previous.attributes|without('href', 'title', 'rel') }}
-             aria-label="{{ 'Previous page (Page @page)'|t({'@page': items.current - 1}) }}">
+             aria-label="{{ 'Previous page (Page @page)'|t({'@page': current - 1}) }}">
             <svg class="usa-icon" aria-hidden="true" focusable="false">
               <use xlink:href="/themes/custom/usagov/assets/img/sprite.svg#navigate_before"></use>
             </svg>
@@ -34,11 +40,11 @@
         </li>
       {% endif %}
 
-      {% if items.current %}
+      {% if current %}
         <li class="usa-pagination__item usa-pagination__page-no">
           <span class="usa-pagination__button usa-current" aria-current="page">
             <span class="usa-sr-only">{{ 'Page'|t }} </span>
-            {{ items.current }}
+            {{ current }}
           </span>
         </li>
       {% endif %}
@@ -49,7 +55,7 @@
              class="usa-pagination__link usa-pagination__next-page"
              title="{{ 'Go to next page'|t }}"
              rel="next"{{ items.next.attributes|without('href', 'title', 'rel') }}
-             aria-label="{{ 'Next page (Page @page)'|t({'@page': items.current + 1}) }}">
+             aria-label="{{ 'Next page (Page @page)'|t({'@page': current + 1}) }}">
             <span class="usa-pagination__link-text">{{ 'Next'|t }}</span>
             <svg class="usa-icon" aria-hidden="true" focusable="false">
               <use xlink:href="/themes/custom/usagov/assets/img/sprite.svg#navigate_next"></use>
