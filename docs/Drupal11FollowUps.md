@@ -149,7 +149,9 @@ the **action** (or trigger to revisit), and **refs**.
     version strings, and status codes are unchanged. `usapubcsv` is identical (1,628 lines).
     Cypress regression: 62 pass, with the 2 known local asset 404s.
 
-- [ ] **26. `dev` is missing the paragraphs_entity_embed 4.0.1 config export.**
+- [x] **26. `dev` is missing the paragraphs_entity_embed 4.0.1 config export.** Resolved:
+  the export reached `dev` with the bump (#2956). `config/sync/embed.button.paragraph*.yml`
+  now have `disable_paragraph_search_filter: false` and `enable_paragraph_type_filter: true`.
   - What: USAGOV-2954 (#2954) updated paragraphs_entity_embed to 4.0.1, whose update hooks
     add `disable_paragraph_search_filter: false` and `negate: false` to
     `embed.button.paragraphs` and `embed.button.paragraph_components`. The exported config
@@ -215,9 +217,14 @@ the **action** (or trigger to revisit), and **refs**.
     guard patch**. Test TLS on cloud.gov.
   - Refs: `composer.json` → `extra.patches.drupal/redis`.
 
-- [ ] **6. `node_menus` is pinned to a dev commit.**
-  - What: only `dev-3.x` supports D11; pinned to
+- [x] **6. `node_menus` is pinned to a dev commit.** Resolved: now `^3.1` (3.1.0).
+  - What: only `dev-3.x` was thought to support D11; pinned to
     `dev-3.x#1a05015a264176644124a8a1a270837bdc76effc`.
+  - Resolution: 3.1.0 (`^11.2 || ^12`) was published on 2026-09-25, before the pin, and its
+    tag is that same commit, so the code is unchanged. The move makes the module covered by
+    drupal.org security advisories and drops the dev stability flag from `composer.lock`.
+    Verified locally: `node_menus` 3.1.0 enabled, `usagov_menus` active trail service in
+    place, `/benefit-finder` breadcrumb unchanged.
   - Action: watch for a tagged 3.x release with `^11`; move to it (or a newer pinned
     commit) deliberately, with the menu/breadcrumb verification from the plan doc.
 
