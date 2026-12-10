@@ -233,6 +233,11 @@ the **action** (or trigger to revisit), and **refs**.
     - `web/themes/custom/usagov/preprocess/form_element_label.preprocess.inc`.
   - Action: to adopt the 3.x markup, delete a pin and do visual QA. Each file says what
     3.x would change.
+  - Not a pin, but from the same upgrade: uswds_base 3.x's
+    `uswds_base_preprocess_views_mini_pager()` turns `items.current` into an array when
+    there is more than one page. `usagov`'s `views-mini-pager.html.twig` did arithmetic on
+    it, so out-of-range `?page=` values returned a 500 (in prod since 11/24, on D10). The
+    template now reads either shape (USAGOV-2992).
   - Refs: USAGOV-2953 (#2952).
 
 - [x] **9. content_lock preview-button patch may be unnecessary.** Resolved 2026-11-23:
