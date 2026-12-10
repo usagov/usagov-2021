@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ff4008cf1c695af14202beeabb4d82ac",
+    "content-hash": "603a3eacde1e75e557523820663ff12d",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -4581,26 +4581,29 @@
         },
         {
             "name": "drupal/node_menus",
-            "version": "dev-3.x",
+            "version": "3.1.0",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/node_menus.git",
-                "reference": "1a05015a264176644124a8a1a270837bdc76effc"
+                "reference": "3.1.0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://ftp.drupal.org/files/projects/node_menus-3.1.0.zip",
+                "reference": "3.1.0",
+                "shasum": "d99b6f1ddc952403d0d5f7faa02775b9f3007ce2"
             },
             "require": {
                 "drupal/core": "^11.2 || ^12"
             },
             "type": "drupal-module",
             "extra": {
-                "branch-alias": {
-                    "dev-3.x": "3.x-dev"
-                },
                 "drupal": {
-                    "version": "3.0.0+6-dev",
-                    "datestamp": "1790338200",
+                    "version": "3.1.0",
+                    "datestamp": "1790339678",
                     "security-coverage": {
-                        "status": "not-covered",
-                        "message": "Dev releases are not covered by Drupal security advisories."
+                        "status": "covered",
+                        "message": "Covered by Drupal's security advisory policy"
                     }
                 }
             },
@@ -4618,7 +4621,8 @@
             "homepage": "https://www.drupal.org/project/node_menus",
             "support": {
                 "source": "https://git.drupalcode.org/project/node_menus"
-            }
+            },
+            "published-time": "2026-09-25T12:34:17+00:00"
         },
         {
             "name": "drupal/paragraphs",
@@ -14459,7 +14463,6 @@
         "drupal/ckeditor_media_resize": 10,
         "drupal/conditional_fields": 15,
         "drupal/feeds": 10,
-        "drupal/node_menus": 20,
         "drupal/viewsreference": 10
     },
     "prefer-stable": true,
