@@ -2,6 +2,6 @@ usagov_top_navigation_menu_js:
   js:
     js/addMenuStyles.js: {}
   dependencies:
-    - core/jquery
+    - core/drupal
     - core/once
     - core/drupalSettings

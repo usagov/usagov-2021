@@ -1,14 +1,17 @@
-jQuery(document).ready(async function () {
+(function () {
   "use strict";
 
   function getCallCenterWaitTime() {
     let jsonSeconds;
     let jsonTimestamp;
-    jQuery.ajax({
-      "url": "https://s3-us-gov-west-1.amazonaws.com/cg-4d6fb302-315f-403e-a96e-a7563ccddd3d/1.0/waittime.json",
-      "type": "GET",
-      "dataType": "json",
-      "success": function (response) {
+    fetch("https://s3-us-gov-west-1.amazonaws.com/cg-4d6fb302-315f-403e-a96e-a7563ccddd3d/1.0/waittime.json")
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error(response.status + " " + response.statusText);
+        }
+        return response.json();
+      })
+      .then(function (response) {
         if (window.location.pathname === "/phone") {
           jsonSeconds = response.call.estimatedWaitTimeSeconds.en;
         }
@@ -24,11 +27,10 @@ jQuery(document).ready(async function () {
 
         jsonTimestamp = response.timestamp;
         createDisplayWaitTime(jsonSeconds, jsonTimestamp);
-      },
-      "error": function (xhr, status, error) {
+      })
+      .catch(function (error) {
         console.log("error: ", error);
-      },
-    });
+      });
   }
 
   function checkTimeStamp(timestamp) {
@@ -79,9 +81,9 @@ jQuery(document).ready(async function () {
         ? `El tiempo aproximado de espera es <strong>${displayTime} minuto${plurals}</strong>.`
         : `The current estimated wait time is <strong>${displayTime} minute${plurals}</strong>.`;
 
-    jQuery('div[data-call-wait="showTime"]').replaceWith(
-      `<div class="paragraph paragraph--type--uswds-alert paragraph--view-mode--embed paragraph--id--2485 usa-alert usa-alert--slim usa-alert--no-icon" data-call-wait='showTime'><div class="usa-alert__body"> <div class="field field--name-field-alert-body field--type-text field--label-hidden field__item">${displayText}</div> </div> </div>`
-    );
+    document.querySelectorAll('div[data-call-wait="showTime"]').forEach(function (element) {
+      element.outerHTML = `<div class="paragraph paragraph--type--uswds-alert paragraph--view-mode--embed paragraph--id--2485 usa-alert usa-alert--slim usa-alert--no-icon" data-call-wait='showTime'><div class="usa-alert__body"> <div class="field field--name-field-alert-body field--type-text field--label-hidden field__item">${displayText}</div> </div> </div>`;
+    });
   }
   function shouldDisplay() {
     // Generate a random number between 0 and 1
@@ -89,6 +91,12 @@ jQuery(document).ready(async function () {
     // Return true if the number is less than 0.8 (80%)
     return randomNumber < 0.8;
   }
+
   // apply to all pages
-  getCallCenterWaitTime();
-});
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", getCallCenterWaitTime);
+  }
+  else {
+    getCallCenterWaitTime();
+  }
+})();
