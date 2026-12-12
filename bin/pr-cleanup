@@ -86,7 +86,7 @@ PR_DIR=pr-$BRANCH
 echo "cd $OG_ROOT"
 cd $OG_ROOT
 
-# setup seperate directory for our pr
+# setup separate directory for our pr
 echo "cd .."
 cd ..
 echo "cd $PR_DIR"
