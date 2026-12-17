@@ -1,6 +1,9 @@
 {% if node.langcode.value == "es" %}
   {% set translations = {
-    'official_guide': 'USAGov en Español es la guía oficial de información y servicios del Gobierno',
+    'agency_identifier': 'Identificador de la agencia',
+    'agency_description': 'Descripción de la agencia',
+    'domain': 'USA.gov/es',
+    'seal_alt': 'Logotipo de la GSA',
     'official_site_1': 'Un sitio web oficial de la',
     'official_site_2': 'Administración de Servicios Generales de los Estados Unidos',
     'official_site_3': ' (GSA, sigla en inglés)',
@@ -12,7 +15,10 @@
   {% set identifier_menu = 'identifier-footer-spanish' %}
 {% else %}
   {% set translations = {
-    'official_guide': 'USAGov is the official guide to government information and services',
+    'agency_identifier': 'Agency identifier',
+    'agency_description': 'Agency description',
+    'domain': 'USA.gov',
+    'seal_alt': 'GSA logo',
     'official_site_1': 'Powered by the',
     'official_site_2': 'U.S. General Services Administration',
     'official_site_3': '',
@@ -26,13 +32,20 @@
 
 
 <div class="usa-identifier">
-  <section class="usa-identifier__section usa-identifier__section--usagov" aria-label="{{ translations.official_guide }}">
+  <section class="usa-identifier__section usa-identifier__section--masthead" aria-label="{{ translations.agency_identifier }}">
     <div class="usa-identifier__container">
-		<section class="usa-identifier__identity" aria-label="{{ translations.official_site_1 }} {{ translations.official_site_2 }}{{ translations.official_site_3 }}">
-      <p class="usa-identifier__identity-disclaimer">{{ translations.official_guide }}</p>
-      <p class="usa-identifier__identity-disclaimer">{{ translations.official_site_1 }} <a href="https://www.gsa.gov/">{{ translations.official_site_2 }}</a>{{ translations.official_site_3 }}</p>
-      <p class="usa-identifier__identity-disclaimer">{{ translations.official_language_1 }} <a href="https://www.federalregister.gov/documents/2025/03/06/2025-03694/designating-english-as-the-official-language-of-the-united-states">{{ translations.official_language_link_text }}</a>{{ translations.official_language_2 }}</p>
-		</section>
+      <div class="usa-identifier__logos">
+        <a href="https://www.gsa.gov/" class="usa-identifier__logo">
+          <img class="usa-identifier__logo-img" src="/themes/custom/usagov/images/GSA_seal.png" alt="{{ translations.seal_alt }}">
+        </a>
+      </div>
+      <section class="usa-identifier__identity" aria-label="{{ translations.agency_description }}">
+        <p class="usa-identifier__identity-domain">{{ translations.domain }}</p>
+        <p class="usa-identifier__identity-disclaimer">{{ translations.official_site_1 }} <a href="https://www.gsa.gov/">{{ translations.official_site_2 }}</a>{{ translations.official_site_3 }}</p>
+      </section>
+    </div>
+    <div class="usa-identifier__container">
+      <p class="usa-identifier__identity-disclaimer usa-identifier__language-disclaimer">{{ translations.official_language_1 }} <a href="https://www.federalregister.gov/documents/2025/03/06/2025-03694/designating-english-as-the-official-language-of-the-united-states">{{ translations.official_language_link_text }}</a>{{ translations.official_language_2 }}</p>
     </div>
   </section>
   <nav class="usa-identifier__section usa-identifier__section--required-links" aria-label="{{ translations.important_links }}">
