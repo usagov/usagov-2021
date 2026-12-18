@@ -1,4 +1,4 @@
-jQuery(document).ready(async function () {
+(function () {
   "use strict";
 
   // Array of paths to check
@@ -31,8 +31,18 @@ jQuery(document).ready(async function () {
       element.style.display = "none"; // Inline styling for simplicity
     }
   }
-  // If the current page matches a target path, hide #last-updated
-  if (isTargetPage()) {
-    hideLastUpdated();
+
+  function init() {
+    // If the current page matches a target path, hide #last-updated
+    if (isTargetPage()) {
+      hideLastUpdated();
+    }
   }
-});
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  }
+  else {
+    init();
+  }
+})();

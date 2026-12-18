@@ -28,6 +28,26 @@ function usagov_preprocess_html(array &$variables): void {
 }
 
 /**
+ * Implements hook_library_info_alter().
+ *
+ * Swaps uswds_ckeditor_integration's frontend accordion fix for a copy that
+ * doesn't need jQuery. It's attached to every page, so its jQuery dependency
+ * was the only thing still loading jQuery site-wide (USAGOV-1254).
+ *
+ * @param array<string, mixed> $libraries
+ */
+function usagov_library_info_alter(array &$libraries, string $extension): void {
+  if ($extension !== 'uswds_ckeditor_integration' || !isset($libraries['uswds_accordion.frontend'])) {
+    return;
+  }
+  $library = &$libraries['uswds_accordion.frontend'];
+  $library['js'] = [
+    '/themes/custom/usagov/scripts/uswdsAccordionFrontend.js' => [],
+  ];
+  $library['dependencies'] = array_values(array_diff($library['dependencies'] ?? [], ['core/jquery']));
+}
+
+/**
  * Builds the pager's numeric range to match Benefit Search pagination.
  */
 function usagov_preprocess_pager(array &$variables): void {

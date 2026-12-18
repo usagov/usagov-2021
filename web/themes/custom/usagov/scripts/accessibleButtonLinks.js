@@ -1,10 +1,21 @@
-jQuery(document).ready(function () {
+(function () {
   "use strict";
 
-  jQuery('a.usa-button[role="button"]').on('keydown', function(ev) {
-    if (ev.originalEvent.code === "Space") {
-      this.click();
-      ev.preventDefault();
-    }
-  });
-});
+  function init() {
+    document.querySelectorAll('a.usa-button[role="button"]').forEach(function (link) {
+      link.addEventListener('keydown', function (ev) {
+        if (ev.code === "Space") {
+          this.click();
+          ev.preventDefault();
+        }
+      });
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  }
+  else {
+    init();
+  }
+})();
