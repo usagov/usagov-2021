@@ -60,12 +60,28 @@
     "phone_number": "1-844-USAGOV1 (1-844-872-4681)",
 
 
-    "official_guide": [
-        "USAGov is the official guide to government information and services",
-        "USAGov en Español es la guía oficial de información y servicios del Gobierno"
+    "removed_tagline": [
+        "official guide to government information and services",
+        "la guía oficial de información y servicios del Gobierno"
+    ],
+    "agency_identifier": [
+        "Agency identifier",
+        "Identificador de la agencia"
+    ],
+    "agency_description": [
+        "Agency description",
+        "Descripción de la agencia"
+    ],
+    "agency_domain": [
+        "USA.gov",
+        "USA.gov/es"
+    ],
+    "seal_alt": [
+        "GSA logo",
+        "Logotipo de la GSA"
     ],
     "official_site": [
-        "An official website of the U.S. General Services Administration",
+        "Powered by the U.S. General Services Administration",
         "Un sitio web oficial de la Administración de Servicios Generales de los Estados Unidos (GSA, sigla en inglés)"
     ],
     "gsa_url": "https://www.gsa.gov/",

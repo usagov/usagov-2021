@@ -26,11 +26,12 @@ describe('Footer [ENG]', () => {
 
         cy.url().should('include', '/phone')
     })
-    it('BTE 16: Subfooter indicating USAGov is official site appears at very bottom', () => {
+    it('BTE 16: GSA seal identifier appears at very bottom', () => {
         cy.get('.usa-footer')
             .find('.usa-identifier')
-            .should('contain', 'USAGov')
-            .should('contain', 'official guide')
+            .should('contain', 'USA.gov')
+            .should('contain', 'Powered by the U.S. General Services Administration')
+            .should('not.contain', 'official guide')
         
         // Verify identifier footer links work (flexible about text content)
         cy.get('.usa-identifier__section--required-links')
