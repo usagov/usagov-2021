@@ -26,11 +26,11 @@ describe('Footer [ES]', () => {
 
         cy.url().should('include', '/es/llamenos')
     })
-    it('BTS 16: Subfooter indicating USAGov is official site appears at very bottom', () => {
+    it('BTS 16: GSA seal identifier appears at very bottom', () => {
         cy.get('.usa-footer')
             .find('.usa-identifier')
-            .should('contain', 'USAGov')
-            .should('contain', 'la guía oficial')
+            .should('contain', 'USA.gov/es')
+            .should('not.contain', 'la guía oficial')
         
         // Verify identifier footer links work (flexible about text content)
         cy.get('.usa-identifier__section--required-links')
