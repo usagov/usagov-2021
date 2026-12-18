@@ -405,6 +405,14 @@ jobs:
       - run:
           name: Theme Lint
           command: npm run lint --prefix ./web/themes/custom/usagov | tee /tmp/results/theme-lint.log
+      - run:
+          # Fails when templates, JS, modules, or config use a USWDS class that
+          # the trimmed theme CSS doesn't generate. See the top of
+          # web/themes/custom/usagov/sass/_uswds-theme.scss.
+          name: CSS Class Check
+          command: |
+            npm run scss --prefix ./web/themes/custom/usagov
+            php scripts/css-class-check.php | tee /tmp/results/css-class-check.log
       - store_artifacts:
           path: /tmp/results
 

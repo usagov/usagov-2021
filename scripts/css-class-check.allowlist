@@ -1,0 +1,16 @@
+# Classes scripts/css-class-check.php should ignore: USWDS-style names that are
+# used on purpose without any CSS. One class per line; a trailing * matches a
+# prefix (usa-js-*). Give each entry a reason.
+
+# USWDS JavaScript hooks: the combo box script looks these up; no CSS needed.
+usa-combo-box__select
+usa-combo-box__status
+
+# Pre-existing as of 2026-12-04: neither USWDS 3.0.1 nor the theme defines
+# these, so they already do nothing. Candidates for markup cleanup; listed here
+# so the check starts clean.
+desktop:usa-reverse
+usa-alert__a11y-label
+usa-banner-inner
+usa-layout-docs
+usa-logo-text
