@@ -28,9 +28,9 @@
         "drupal/config_split": "^2.0.2",
         "drupal/content_lock": "^3.0",
         "drupal/content_moderation_notifications": "^3.4",
-        "drupal/core-composer-scaffold": "11.4.14",
-        "drupal/core-project-message": "11.4.14",
-        "drupal/core-recommended": "11.4.14",
+        "drupal/core-composer-scaffold": "11.4.15",
+        "drupal/core-project-message": "11.4.15",
+        "drupal/core-recommended": "11.4.15",
         "drupal/ctools": "^4.1",
         "drupal/devel": "^5.3",
         "drupal/diff": "^2.1",
@@ -169,6 +169,9 @@
                 "Support TLS for Predis": "https://www.drupal.org/files/issues/2021-11-19/redis-support_tls_on_predis-3004561-37.patch",
                 "Don't rely on presence of redis CONFIG command (disabled in AWS)": "https://www.drupal.org/files/issues/2024-09-25/3173988-28.patch",
                 "Guard deleteMultiple() for D11 container compile (same fix as redis 1.11; drop when upgrading redis)": "./patches/drupal/redis-container-guard-d11.patch"
+            },
+            "drupal/menu_item_fields": {
+                "Set bundle default on the Drupal 11.4 display overview route; fixes /admin/structure/menu TypeError (same fix as 2.1.1; drop when upgrading to 2.x)": "./patches/drupal/menu-item-fields-ui-d11-4-display-overview-route.patch"
             }
         }
     },
