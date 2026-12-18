@@ -5,16 +5,21 @@
 # apps-egress-allow.acl file.
 #
 # This script operates in two modes:
-# - Full setup (-full): Sets up credentials and provides them to the proxy AND the apps in the
-#   protected space, restarting all the apps in the process. This is the way to deploy a
-#   proxy "from scratch" or to rotate credentials, but in the latter case it will incur
-#   some down time for egress requests due to credential mismatch (especially if there
-#   are multiple apps in the protected space).
+# - Rotate credentials (--rotate-credentials, or the older -full): Generates new credentials
+#   and provides them to the proxy AND the apps in the protected space, restarting all the
+#   apps in the process. This is the way to deploy a proxy "from scratch" or to rotate
+#   credentials, but in the latter case it will incur some down time for egress requests
+#   due to credential mismatch (especially if there are multiple apps in the protected space).
 #
-# - Redeploy (default): Updates the allow list as described above and pushes the app, but does not
-#   modify credentials. This is the way to update the code on the proxy or update the allow
-#   list with minimal disruption. Redeploy will fail if the specified egress proxy app is not
-#   already deployed. :-)
+# - Redeploy (default): Updates the allow list as described above and pushes the app, reusing
+#   the username:password already set on the running proxy. Apps are not touched. This is the
+#   way to update the code on the proxy or update the allow list with minimal disruption.
+#   Redeploy exits with an error if the egress proxy app is not already deployed, or if its
+#   existing credentials cannot be read.
+#
+# NIST 800-53: IA-5 - Authenticator Management (proxy credentials are only replaced on an
+# explicit rotation, and are never pushed blank)
+# NIST 800-53: SC-7 - Boundary Protection (egress allow/deny lists)
 
 set -e
 set -o pipefail
@@ -45,33 +50,36 @@ $0: (Re-)deploy egress proxy for an environment
 
 Usage:
    $0 -h
-   $0 [-full] protectedspace [egressspace] [egressorg]
+   $0 [--rotate-credentials | -full] protectedspace [egressspace] [egressorg]
 
 Options:
--h:             show help and exit
-protectedspace: the space in which the apps that use this proxy live
--full:         establish fresh credentials and restart apps in protectedspace
-egressspace:    space with public egress (default: shared-egress)
-egressorg:      org where the public egress space is (default: <currentorg>)
+-h:                   show help and exit
+--rotate-credentials: generate fresh credentials and restart apps in protectedspace
+-full:                same as --rotate-credentials (older name)
+protectedspace:       the space in which the apps that use this proxy live
+egressspace:          space with public egress (default: shared-egress)
+egressorg:            org where the public egress space is (default: <currentorg>)
 
 If the environment variable DRYRUN is set, the planned commands will be echoed rather
 than invoked. For example:
-   DRYRUN=1 $0 somespace someorg
+   DRYRUN=1 $0 somespace
 
 Requirements:
 - You must be a SpaceDeveloper in the protected_space and the egress_space.
 
 NOTES:
 - This script deploys a single egress proxy app to serve all apps in
-  the protected space. Unless -full is specified, it will exit if the app
-  is not already deployed.
+  the protected space. Unless --rotate-credentials is specified, it will
+  exit if the proxy app is not already deployed.
 - Updated code will be pushed.
 - Allow/deny lists will include the contents of the
-  apps-egress-allow.acl and apss-egress-deny.acl files in this
+  apps-egress-allow.acl and apps-egress-deny.acl files in this
   script's directory, respectively.
 - Any S3 buckets bound to an app in the protected space will
   automatically be added to the Allow list.
-- In -full mode, this script WILL CHANGE the username:password
+- By default the proxy keeps its existing username:password, so apps in
+  the protected space keep working without a restart.
+- With --rotate-credentials, this script WILL CHANGE the username:password
   credentials of an existing proxy, and will run setup-egress-for-apps
   on each app in the protected space to set the PROXYROUTE env
   variable and restart the app.
@@ -82,10 +90,10 @@ if [[ "$1" == "-h" ]]; then
     exit 1
 fi
 
-fullDeploy=0
+rotateCredentials=0
 
-if [[ "$1" == "-full" ]]; then
-    fullDeploy=1
+if [[ "$1" == "--rotate-credentials" || "$1" == "-full" ]]; then
+    rotateCredentials=1
     shift
 fi
 
@@ -116,6 +124,9 @@ cf target -o "$startorg" -s "$protectedSpace" > /dev/null 2>&1 ||
 
 echo "Using Egress Space ${egressorg}/${egressspace}"
 
+# The proxy lives in the egress space, so look it up (and read its credentials) there.
+cf target -o "$egressorg" -s "$egressspace" > /dev/null 2>&1
+
 # Get the proxy name. Apparently we want to allow for a couple of conventions here -- still needed?
 proxyname=""
 if [ -z "$proxyname" ]; then
@@ -130,8 +141,35 @@ if [ -z "$proxyname" ]; then
 fi
 echo "Using egress proxy app name: $proxyname"
 
-# NO: go to target space here! (let's add a targetspace())
-# popspace
+# Decide which credentials the proxy will be deployed with.
+# NIST 800-53: IA-5 - Authenticator Management
+if [ $rotateCredentials -eq 1 ]; then
+    echo "Generating new username:password for the proxy (credentials WILL be rotated)"
+    # uuidgen is not installed by default on every Linux/WSL distro; fall back to the kernel.
+    username="$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)"
+    password="$(uuidgen 2>/dev/null || cat /proc/sys/kernel/random/uuid)"
+else
+    if ! cf app "$proxyname" > /dev/null 2>&1; then
+        echo "ERROR: Egress proxy app ${proxyname} does not exist in ${egressorg}/${egressspace}."
+        echo "       To deploy a new proxy, re-run with --rotate-credentials."
+        popspace
+        exit 1
+    fi
+    echo "Reusing the existing username:password of ${proxyname}"
+    proxyenv=$(cf env "$proxyname")
+    username=$(echo "$proxyenv" | awk '$1 == "PROXY_USERNAME:" { print $2 }')
+    password=$(echo "$proxyenv" | awk '$1 == "PROXY_PASSWORD:" { print $2 }')
+    if [ -z "$username" ] || [ -z "$password" ]; then
+        echo "ERROR: Could not read PROXY_USERNAME/PROXY_PASSWORD from ${proxyname}."
+        echo "       Refusing to deploy, since that would break egress for every app in ${protectedSpace}."
+        echo "       To deploy with new credentials instead, re-run with --rotate-credentials."
+        popspace
+        exit 1
+    fi
+fi
+
+# Back to the protected space to gather the apps and their buckets.
+cf target -o "$startorg" -s "$protectedSpace" > /dev/null 2>&1
 
 
 
@@ -163,7 +201,6 @@ for app in $applist ; do
         ((i+=1))
     done
 done
-echo "Setting up instance flag: $instances"
 echo "Using buckets: $buckethosts"
 
 # We need these files to exist for each app, even if they're empty.
@@ -173,10 +210,6 @@ echo "Touching $SCRIPT_DIR/apps-egress-allow.acl"
 $output touch $SCRIPT_DIR/apps-egress-allow.acl
 
 # Assemble vars.yml file content
-
-echo "Regenerate user/pass for use by proxy"
-username="$(uuidgen)"
-password="$(uuidgen)"
 proxyroute="https://$username:$password@$proxyname.apps.internal:61443"
 
 # Auto-allow bound buckets
@@ -223,6 +256,7 @@ elif [ "$protectedSpace" == "prod" ]; then
 elif [ "$protectedSpace" == "tools" ]; then
     instances="-i 2"
 fi
+echo "Using instance flag: $instances"
 
 # Deploy the proxy app
 echo "Deploy Egress Proxy App"
@@ -230,13 +264,20 @@ $output cf target -o "$egressorg" -s "$egressspace" 2>&1 > /dev/null
 $output cf push $proxyname -f ./manifest-egress.yml $instances --no-wait --strategy rolling --vars-file ./manifest-egress-vars.yml
 
 if [ -n "${DRYRUN}" ]; then
-    echo "# vars-file content:"
-    echo "$(cat ./manifest-egress-vars.yml | sed -e 's/^/#  -->/')"
+    echo "# vars-file content (credentials masked):"
+    sed -E \
+        -e 's/^(username|password): .*/\1: ********/' \
+        -e 's#^(proxyroute: https://)[^@]*@#\1********@#' \
+        -e 's/^/#  -->/' ./manifest-egress-vars.yml
 fi
 
 popspace
 
-if [ $fullDeploy -eq 1 ]; then
+if [ $rotateCredentials -eq 1 ]; then
+    # setup-egress-for-apps works on the apps in the *currently targeted* space and
+    # derives the proxy name from it, so target the protected space first.
+    echo "Targeting ${startorg}/${protectedSpace} to update its apps"
+    cf target -o "$startorg" -s "$protectedSpace" > /dev/null 2>&1
     # While it seems it would be desirable to run setup-egress-for-apps with the
     # whole list at once, in practice that script will stop after a slow-to-restart
     # app doesn't complete in time.
@@ -244,4 +285,5 @@ if [ $fullDeploy -eq 1 ]; then
 	echo "$SCRIPT_DIR/setup-egress-for-apps $app"
 	$output $SCRIPT_DIR/setup-egress-for-apps $app
     done
+    popspace
 fi
