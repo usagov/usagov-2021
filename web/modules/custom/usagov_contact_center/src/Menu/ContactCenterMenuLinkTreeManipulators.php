@@ -31,13 +31,17 @@ class ContactCenterMenuLinkTreeManipulators extends DefaultMenuLinkTreeManipulat
    * {@inheritdoc}
    */
   public function checkNodeAccess(array $tree) {
-    $tree = parent::checkNodeAccess($tree);
     if (!$this->contactCenterStatus) {
-      return $tree;
+      return parent::checkNodeAccess($tree);
     }
 
+    // Collect before calling the parent: collectNodeLinks() resets each link's
+    // access to neutral, so calling it afterwards would deny every node link.
+    // The tree elements are objects, so these references see the access the
+    // parent sets.
     $node_links = [];
     $this->collectNodeLinks($tree, $node_links);
+    $tree = parent::checkNodeAccess($tree);
     if (!$node_links) {
       return $tree;
     }
@@ -55,8 +59,7 @@ class ContactCenterMenuLinkTreeManipulators extends DefaultMenuLinkTreeManipulat
             ->addCacheableDependency($metadata);
         }
         elseif (isset($link->access)) {
-          // Same access, but re-checked when the switch changes. Don't touch
-          // links the parent left unset; checkAccess() fills those in.
+          // Same access, but re-checked when the switch changes.
           $link->access = AccessResult::allowedIf($link->access->isAllowed())
             ->addCacheableDependency($link->access)
             ->addCacheableDependency($metadata);
