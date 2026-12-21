@@ -1,0 +1,9 @@
+services:
+  logger.channel.usagov_contact_center:
+    parent: logger.channel_base
+    arguments: ['usagov_contact_center']
+
+  usagov_contact_center.status:
+    class: Drupal\usagov_contact_center\ContactCenterStatus
+    arguments: ['@state', '@cache_tags.invalidator', '@logger.channel.usagov_contact_center']
+  Drupal\usagov_contact_center\ContactCenterStatus: '@usagov_contact_center.status'
