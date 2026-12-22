@@ -330,6 +330,36 @@ fi
 
 
 ##############################################################
+# Benefit category search data files
+#
+# Tome skips a path without logging anything when its request fails, and the
+# "aws s3 sync --delete" below then removes the published copy, which breaks
+# the benefit category search. Don't publish a build without these files; the
+# retry semaphore makes the next run rebuild them (Tome rebuilds any path whose
+# file is missing, even if its cache entry is still valid).
+
+BENEFITS_SEARCH_BAD=0
+for BENEFITS_SEARCH_FILE in en/pages.json en/life-events.json es/pages.json es/life-events.json; do
+  if [ ! -s "$RENDER_DIR/_data/benefits-search/$BENEFITS_SEARCH_FILE" ]; then
+    echo "WARNING: *** _data/benefits-search/$BENEFITS_SEARCH_FILE is missing or empty ***" | tee -a $TOMELOG
+    # Delete an empty file so the next run rebuilds it.
+    rm -f "/var/www/html/_data/benefits-search/$BENEFITS_SEARCH_FILE"
+    BENEFITS_SEARCH_BAD=1
+  fi
+done
+
+if [ "$BENEFITS_SEARCH_BAD" = "1" ]; then
+  touch $RETRY_SEMAPHORE_FILE
+  TOME_PUSH_NEW_CONTENT=0
+fi
+
+#
+# End of benefit category search checks
+##############################################################
+
+
+
+##############################################################
 # Missing blog pages; Jira USAGOV-2667
 #
 

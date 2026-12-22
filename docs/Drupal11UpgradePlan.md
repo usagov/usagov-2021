@@ -13,7 +13,7 @@ Core 11.4.14, the latest 11.4 patch release (retargeted from 11.4.11 to 11.4.12 
 to 11.4.13 on 2026-11-19, then to 11.4.14 on 2026-11-25; 11.4.14 is the D11 counterpart of the
 10.6.23 security release for SA-CORE-2026-019).
 It satisfies `s3fs`'s banded core constraint (`>=11.4.3 <11.5`), the 11.2
-hook-ordering floor `node_menus` 3.x-dev needs, and includes the SA-CORE-2026-013 fix
+hook-ordering floor `node_menus` 3.x needs, and includes the SA-CORE-2026-013 fix
 (11.4.7+). 11.5 is excluded by `s3fs`.
 
 ## Scope of this document
@@ -69,11 +69,11 @@ does not report it), is fixed in USAGOV-2906:
 
 Twelve modules blocked `drupal/core` 11.4.7 at assessment time. All have D11-compatible
 releases available. The four low-risk ones are done (USAGOV-2900, #2896), and `ctools`, `faqfield`,
-`paragraphs_entity_embed` and `address` are done (USAGOV-2907, #2905), and `log_stdout` is done (USAGOV-2942, #2934). `content_lock` (USAGOV-2950, #2950) and `uswds_base` (USAGOV-2953, #2952) are done; only `node_menus` remains, and it ships with the core bump.
+`paragraphs_entity_embed` and `address` are done (USAGOV-2907, #2905), and `log_stdout` is done (USAGOV-2942, #2934). `content_lock` (USAGOV-2950, #2950) and `uswds_base` (USAGOV-2953, #2952) are done; `node_menus` shipped with the core bump.
 
 `content_lock`, `uswds_base` and `log_stdout` all allow `^10` at their targets, so
 each is upgraded on D10 as its own ticket, ahead of the core bump. `node_menus`
-`3.x-dev` requires `^11.2`, so it ships with the core bump.
+3.x requires `^11.2`, so it ships with the core bump.
 
 | Module | Current | Target | Core constraint at target | Risk |
 | --- | --- | --- | --- | --- |
@@ -84,13 +84,17 @@ each is upgraded on D10 as its own ticket, ahead of the core bump. `node_menus`
 | ~~`paragraphs_entity_embed`~~ | ~~3.0.1~~ 4.0.0 | 4.0.0 | `^10.3 \|\| ^11` | major — **Done** (USAGOV-2907, #2905) |
 | ~~`uswds_base`~~ | ~~2.15.0~~ 3.12.1 | 3.12.1 | `^10 \|\| ^11` | major, theme — **Done** (USAGOV-2953, #2952); 2.15 markup pinned in `usagov` |
 | ~~`log_stdout`~~ | ~~1.5.0~~ 3.0.0 | 3.0.0 | `^8.8 \|\| ^9 \|\| ^10 \|\| ^11` | major ×2 — **Done** (USAGOV-2942, #2934); config needs `severity_level: 7` |
-| `node_menus` | 3.0.0 | `dev-3.x#1a05015a` | `^11.2 \|\| ^12` | no stable D11 release; ships with the core bump (USAGOV-2961), pinned to a commit |
+| ~~`node_menus`~~ | ~~3.0.0~~ 3.1.0 | 3.1.0 | `^11.2 \|\| ^12` | **Done**: shipped with the core bump (USAGOV-2961) pinned to `dev-3.x#1a05015a`, then moved to the 3.1.0 tag (same commit) |
 | ~~`field_defaults`~~ | ~~2.0.0~~ 2.1.1 | 2.1.1 | `^10.0 \|\| ^11.0` | low — **Done** (USAGOV-2900, #2896) |
 | ~~`image_style_warmer`~~ | ~~1.2.0~~ 1.3.0 | 1.3.0 | `^9 \|\| ^10 \|\| ^11` | low — **Done** (USAGOV-2900, #2896) |
 | ~~`new_relic_rpm`~~ | ~~2.1.1~~ 2.3.0 | 2.3.0 | `^10.1 \|\| ^11` | low — **Done** (USAGOV-2900, #2896) |
 | ~~`s3fs`~~ | ~~3.10.0~~ 3.11.0 | 3.11.0 | `>=11.4.3 < 11.5` | low — **Done** (USAGOV-2900, #2896) |
 
 ### `node_menus` has no stable D11 release
+
+**Superseded:** 3.1.0 (`^11.2 || ^12`) had been published on 2026-09-25, and its tag is
+the pinned commit. The pin was replaced with `^3.1` after the D11 deploy (follow-up 6).
+The original assessment follows.
 
 Only `3.x-dev` declares `^11`. The project already sets `minimum-stability: dev`,
 so this resolves, but it means shipping a dev branch of a module that is
@@ -241,8 +245,8 @@ the 3.x markup (deleting the pins, then visual QA) is an optional follow-up.
    - `uswds_base` 2.15.0 → 3.12.1 (USAGOV-2953, #2952). 2.15 markup pinned in `usagov`, so output is byte-identical.
    - Drop `viewsSuggestions-10_3.patch` (USAGOV-2951, #2951). Core now carries no custom patches.
 6. **Bump `composer.json`** (USAGOV-2961): the three core packages to `11.4.14`,
-   `node_menus` to `dev-3.x#1a05015a264176644124a8a1a270837bdc76effc`. No core patches
-   to swap.
+   `node_menus` to `dev-3.x#1a05015a264176644124a8a1a270837bdc76effc` (later `^3.1`, the
+   same commit; follow-up 6). No core patches to swap.
 7. **`bin/composer update`.** Expect to iterate on transitive conflicts; Symfony
    6.4 → 7.4 underneath core is a large jump.
 8. **`drush updb`**, then **`drush cr`**.
@@ -304,9 +308,8 @@ findings (27 on D10, plus one docblock-precision note from the newer
 `phpstan-drupal`), no deprecations. `upgrade_status` on D11: 0 "Fix now" in custom
 code (remaining items are D12 notes). The pre-existing
 `block_content.field_place_above_header` definition mismatch (left over from
-USAGOV-1685) still shows in the status report. **Not yet done:** a full Tome static
-build diff (the page diff covers the same HTML), and testing on the cloud.gov
-test/DR environments.
+USAGOV-1685) still shows in the status report. A full Tome static build diff and
+testing on DR were done later (follow-ups 4 and 3).
 
 **11.4.13 retarget (2026-11-19).** The verification above was run on 11.4.12. When 10.6.22
 shipped to prod, the bump moved to 11.4.13, its D11 counterpart. The re-check started from a
@@ -376,14 +379,20 @@ site synced (`composer install`, `drush updb`, `drush cim`; config in sync):
 
 ## Rollback
 
-`git checkout dev` plus restoring the database snapshot reverts everything. No
-infrastructure changes are involved, so nothing needs unwinding outside the repo
-and the local database.
+Deployed to production on 2026-12-08 (USAGOV-2982, #2996). The database change is
+one-way, so a production rollback means the D10 image plus a database backup taken
+before the deploy. cms memory also went from 1.5G to 2G (follow-up 27); D10 runs
+fine at 2G, so it doesn't need to be reverted. If a rollback reuses an existing
+`vendor/`, see follow-up 23.
+
+Locally, `git checkout` of a D10 branch plus restoring the database snapshot reverts
+everything.
 
 ## Open decisions
 
 1. ~~Is `node_menus` on `3.x-dev` acceptable, or should it be pinned to a commit or
-   forked?~~ **Resolved:** pinned to `dev-3.x#1a05015a264176644124a8a1a270837bdc76effc`.
+   forked?~~ **Resolved:** pinned to `dev-3.x#1a05015a264176644124a8a1a270837bdc76effc`,
+   then moved to `^3.1` (the same commit; follow-up 6).
 2. ~~Should the `['mlid' => 'ASC']` sort also apply to the new `<front>`
    `loadLinksByRoute()` call?~~ **Resolved:** yes, both lookups are sorted
    (USAGOV-2941).

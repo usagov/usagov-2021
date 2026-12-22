@@ -52,6 +52,7 @@ Allow: /themes/*.gif
 Allow: /themes/*.jpg
 Allow: /themes/*.jpeg
 Allow: /themes/*.png
+
 # Directories 
 Disallow: /includes/
 Disallow: /misc/
@@ -59,6 +60,7 @@ Disallow: /modules/
 Disallow: /profiles/
 Disallow: /scripts/
 Disallow: /themes/
+
 # We shouldn't have these, but:
 Disallow: /node
 Disallow: /node/

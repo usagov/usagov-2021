@@ -189,6 +189,10 @@
   @include at-media($theme-header-min-width) {
     @include u-flex("row", "align-end");
 
+    // Keep the search box at the right edge when the phone link is hidden
+    // (contact center switch off, USAGOV-2997). With the phone shown the
+    // row fills this fixed width, so this changes nothing.
+    justify-content: flex-end;
     bottom: 6rem;
 
     // width: 32rem;

@@ -108,9 +108,12 @@
           {% set label_string = translations.search %}
           {% set alt_string = translations.search %}
         {% endembed %}
+        {# USAGOV-2997: only holds the phone link; skip it when contact center info is off. #}
+        {% if contact_center_enabled ?? true %}
         <div class="usa-nav__secondary-links">
           {{ drupal_region('top_nav_mobile') }}
         </div>
+        {% endif %}
       </div>
 
       {# Blog instruction text for mobile - only show on blog pages #}

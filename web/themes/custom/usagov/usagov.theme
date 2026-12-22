@@ -1,5 +1,6 @@
 <?php
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Url;
 use Drupal\node\Entity\Node;
 use Drupal\taxonomy\Entity\Term;
@@ -165,6 +166,15 @@ function usagov_preprocess_block(array &$variables): void {
     $added_contexts = ['url.path'];
     $variables['content']['#cache']['contexts'] = array_merge($variables['content']['#cache']['contexts'], $added_contexts);
     $variables['#cache']['contexts'] = array_merge($variables['#cache']['contexts'], $added_contexts);
+    // The template prints nav_page_items, never `content`, so the menu build's
+    // cacheability (link access results, child node tags) would otherwise be
+    // lost and the cards would not update when a child page is hidden,
+    // unpublished or retitled. USAGOV-2997.
+    $cacheability = CacheableMetadata::createFromRenderArray($variables)
+      ->merge(CacheableMetadata::createFromRenderArray($variables['content']));
+    $variables['#cache']['tags'] = $cacheability->getCacheTags();
+    $variables['#cache']['contexts'] = $cacheability->getCacheContexts();
+    $variables['#cache']['max-age'] = $cacheability->getCacheMaxAge();
     $items = $variables['content']['#items'];
     $children_of_active_menu_item = children_of_active_menu_item($items);
     $nav_page_items = [];
