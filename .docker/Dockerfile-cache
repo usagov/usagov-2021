@@ -1,8 +1,10 @@
-# Redis version should match what we use in cloud.gov.
-FROM redis:6.2
+# Engine and version should match the cloud.gov cache-service
+# (aws-elasticache-redis with engine "valkey", engine_version "9.1"; see
+# bin/cloudgov/deploy-cache-service).
+FROM valkey/valkey:9.1
 
-RUN mkdir /etc/redis && chown redis:redis /etc/redis
-COPY .docker/src-cache/redis.conf /etc/redis/redis.conf
-RUN chown redis:redis /etc/redis/*
+RUN mkdir /etc/valkey && chown valkey:valkey /etc/valkey
+COPY .docker/src-cache/valkey.conf /etc/valkey/valkey.conf
+RUN chown valkey:valkey /etc/valkey/*
 
-CMD [ "redis-server", "/etc/redis/redis.conf" ]
+CMD [ "valkey-server", "/etc/valkey/valkey.conf" ]

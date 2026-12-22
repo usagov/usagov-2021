@@ -96,7 +96,7 @@ services:
          "aws-elasticache-redis": [
           {
             "credentials": {
-              "current_redis_engine_version": "6.2",
+              "current_redis_engine_version": "9.1",
               "host": "cache",
               "hostname": "cache",
               "password": "CACHE_SERVICE_PASSWORD_FOR_LOCAL_DEV",
