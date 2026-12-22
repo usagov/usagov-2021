@@ -268,10 +268,10 @@ the **action** (or trigger to revisit), and **refs**.
 
 ## Existing bugs and clean-up found during the upgrade
 
-- [ ] **11. Header logo `src` has the wrong filename case.** `top_nav.html.twig:6` uses
-  `USAGov_logo_51px.png`; the file is `USAGov_Logo_51px.png` (the `srcset` on line 8 is
-  correct). The fallback `src` 404s on case-sensitive Linux, including cloud.gov, and
-  Cypress `homepage.cy.js` BTE 2 fails on it.
+- [x] **11. Header logo `src` has the wrong filename case.** Fixed 2026-12-13
+  (USAGOV-3001). `top_nav.html.twig:6` used `USAGov_logo_51px.png`; the file is
+  `USAGov_Logo_51px.png` (the `srcset` on line 8 was correct). The fallback `src` 404'd on
+  case-sensitive Linux, including cloud.gov, and Cypress `homepage.cy.js` BTE 2 failed on it.
 - [ ] **12. Orphaned field definition.** `block_content.field_place_above_header` was
   removed from config in USAGOV-1685, but its installed definition remains, so the status
   report shows "Mismatched entity and/or field definitions". Uninstall the stored definition.
