@@ -40,6 +40,18 @@ class SidebarFirstBlock extends AbstractMenuBlock {
   private const int STATES_NID_ES = 1870;
 
   /**
+   * Don't cache the sidebar.
+   *
+   * When the menu tree is empty, build() returns no cache contexts. Core then
+   * caches the empty block for every page, and one page under a hidden menu
+   * section removes the left nav site-wide. The sidebar differs per page, so
+   * a cached copy is rarely reused; anonymous pages are still page cached.
+   */
+  public function getCacheMaxAge(): int {
+    return 0;
+  }
+
+  /**
    * {@inheritdoc}
    *
    * @throws \Drupal\Component\Plugin\Exception\PluginException
