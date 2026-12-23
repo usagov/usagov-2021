@@ -524,7 +524,7 @@ ${benefit.term_node_tid}
   };
 }
 
-jQuery(document).ready(async function () {
+async function initBenefitSearch() {
   "use strict";
   let docLang = [document.documentElement.lang];
   let benefitsPath, labels;
@@ -575,4 +575,11 @@ jQuery(document).ready(async function () {
     5
   );
   await ben.init();
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initBenefitSearch);
+}
+else {
+  initBenefitSearch();
+}
