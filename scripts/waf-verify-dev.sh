@@ -25,19 +25,29 @@
 # the method and body rather than on a header something upstream may rewrite.
 #
 # NOTE ON SCORING: 920170 is severity 2 (CRITICAL) = 5 anomaly points, which
-# equals the inbound threshold. During the detection-only stage it is logged and
-# NOT blocked, which is what step 2 asserts. Once this environment is switched to
-# blocking, the same probe is expected to return 403 -- so the check below must
-# be inverted at that point rather than deleted. That makes it a useful test of
-# both stages; it is not a probe that stays non-blocking forever.
+# equals the inbound threshold. In detection-only mode it is logged and NOT
+# blocked; with MODSEC_CRS_BLOCKING=on on the waf app the same probe must return
+# 403. Pass the mode the environment is in as the second argument.
 #
-# Usage:  ./scripts/waf-verify-dev.sh [host]
+# The URL canary (step 5) requests a made-up path ending in .bak, which trips
+# 920440 ("URL file extension is restricted by policy"). It proves ModSecurity
+# inspects the real URL: GoRouter sends the route service "GET /" and the real
+# URL only in X-CF-Forwarded-Url, and before the :8880 inspection hop CRS never
+# saw paths or query strings at all. No attack signature; the path just 404s.
+#
+# Usage:  ./scripts/waf-verify-dev.sh [host] [detection|blocking]
 #         ./scripts/waf-verify-dev.sh beta-dev.usa.gov
+#         ./scripts/waf-verify-dev.sh beta-stage.usa.gov blocking
 
 set -uo pipefail
 
 HOST="${1:-beta-dev.usa.gov}"
+MODE="${2:-detection}"
 BASE="https://${HOST}"
+case "$MODE" in
+  detection|blocking) ;;
+  *) printf 'Mode must be "detection" or "blocking", got "%s"\n' "$MODE" >&2; exit 2 ;;
+esac
 
 # Attribution marker. Carried on EVERY request, including the one with no
 # User-Agent, so anyone reading the logs can immediately tell what this was
@@ -54,7 +64,7 @@ chk() { # chk <label> <expected-regex> <actual>
   else say "  FAIL  $1 (expected $2, got $3)"; fail=$((fail+1)); fi
 }
 
-say "WAF verification against ${BASE}"
+say "WAF verification against ${BASE} (expecting CRS ${MODE} mode)"
 say "Ticket ${TICKET} | contact ${CONTACT}"
 say "No attack payloads are sent by this script."
 say ""
@@ -71,12 +81,17 @@ say ""
 
 # ---------------------------------------------------------------------------
 say "2. Benign canary -- GET with a request body, trips CRS 920170."
-say "   Expect a NORMAL response code: in detection-only the request is"
-say "   logged but NOT blocked. A 403 here means CRS is already blocking"
-say "   (once this env is switched to blocking, 403 becomes the PASS case)."
+say "   detection: expect a NORMAL response code (logged, not blocked)."
+say "   blocking:  expect 403 with body 'Request blocked by USAGov WAF'."
 codeout=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
      -X GET --data 'x=1' -H "$MARK" -H "$UA" "${BASE}/")
-chk "canary not blocked" '^(200|301|302|304)$' "$codeout"
+if [ "$MODE" = blocking ]; then
+  chk "canary blocked" '^403$' "$codeout"
+  bodyout=$(curl -s --max-time 20 -X GET --data 'x=1' -H "$MARK" -H "$UA" "${BASE}/")
+  chk "403 comes from the WAF, not the IP allowlist" 'Request blocked by USAGov WAF' "$bodyout"
+else
+  chk "canary not blocked" '^(200|301|302|304)$' "$codeout"
+fi
 say ""
 say "   -> Now confirm the detection reached the log:"
 say "        cf logs \$ROUTE_SERVICE_APP_NAME --recent | grep '\\[id \"920170\"\\]'"
@@ -103,16 +118,33 @@ codeout=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
 chk "testparam no longer 403" '^(200|301|302|304)$' "$codeout"
 say ""
 
+# ---------------------------------------------------------------------------
+say "5. URL canary -- ${BASE}/usagov-waf-canary.bak trips CRS 920440, proving"
+say "   ModSecurity sees the real path (not the route service's 'GET /')."
+say "   detection: expect 404 (logged, not blocked).  blocking: expect 403."
+codeout=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+     -H "$UA" -H "$MARK" -H 'Accept: text/html' "${BASE}/usagov-waf-canary.bak")
+if [ "$MODE" = blocking ]; then
+  chk "URL canary blocked" '^403$' "$codeout"
+else
+  chk "URL canary not blocked" '^(404|200|301|302)$' "$codeout"
+fi
+say "   -> Confirm the detection names the real path:"
+say "        cf logs \$ROUTE_SERVICE_APP_NAME --recent | grep '\\[id \"920440\"\\]'"
+say "      and look for [uri \"/usagov-waf-canary.bak\"]. If 920440 never"
+say "      appears, the image predates the :8880 inspection hop."
+say ""
+
 say "-----------------------------------------------------------------"
 say "passed: ${pass}   failed: ${fail}"
 say ""
 say "Still to check by hand in New Relic / cf logs:"
-say "  a. Audit-log VOLUME. Compare records/min before and after deploy."
-say "     Normal 200 traffic should add none. Confirm 404s are not flooding"
-say "     the audit log -- if they are, uncomment SecAuditLogRelevantStatus"
-say "     in modsecurity-override.conf to exclude them."
+say "  a. Error-log VOLUME. ModSecurity logs one line per matched rule; with"
+say "     the real URL now inspected, expect more lines than before (mostly"
+say "     scanner probes). Compare lines/min before and after the deploy."
 say "  b. FALSE POSITIVES. Exercise CMS login, benefit-finder submission and"
 say "     site search, then look for any 9xxxxx ruleId against those paths."
 say "     Anything that appears is an exclusion to add BEFORE blocking."
-say "  c. Startup line should read 'rules loaded inline/local/remote: 0/807/0'."
+say "  c. Startup lines should read 'rules loaded inline/local/remote: 0/810/0'"
+say "     and 'WAF_CRS_MODE: ${MODE}' (detection-only / blocking)."
 [ "$fail" -eq 0 ]

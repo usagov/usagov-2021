@@ -170,6 +170,22 @@ done
 
 . /opt/modsecurity/activate-rules.sh
 
+# CRS detection-only vs blocking, per app/space. Default is detection-only.
+# To block on one space:  cf set-env waf MODSEC_CRS_BLOCKING on && cf restart waf
+# To go back:              cf unset-env waf MODSEC_CRS_BLOCKING && cf restart waf
+# (Docker app: a restart picks up env changes; no restage needed.) The variable
+# survives deploys until it is unset, so unsetting it is part of any test.
+CRS_DETECTION_ONLY_CONF=/etc/nginx/snippets/owasp-crs-detection-only.conf
+case "${MODSEC_CRS_BLOCKING,,}" in
+  on|1|true|yes)
+    echo "# MODSEC_CRS_BLOCKING=${MODSEC_CRS_BLOCKING}: CRS blocking enabled by docker-entrypoint-waf.sh" > "$CRS_DETECTION_ONLY_CONF"
+    echo "WAF_CRS_MODE: blocking (MODSEC_CRS_BLOCKING=${MODSEC_CRS_BLOCKING})"
+    ;;
+  *)
+    echo "WAF_CRS_MODE: detection-only"
+    ;;
+esac
+
 # Run crond
 exec /usr/sbin/crond -c /etc/crontabs &
 
