@@ -1,0 +1,48 @@
+#!/bin/bash
+# Report USWDS classes that are used but not generated in the theme CSS.
+# Details: scripts/css-class-check.php and the comment at the top of
+# web/themes/custom/usagov/sass/_uswds-theme.scss.
+#
+# Usage: bin/css-class-check [code|content|all] [--include-unpublished]
+#   code     templates, theme JS, custom modules, config/sync (CI runs this)
+#   content  CKEditor/body HTML, editor-entered class fields, uswds_colors
+#            terms; published, rendered content only unless
+#            --include-unpublished is given
+#   all      both (the default)
+#
+# Checks against the compiled CSS on disk; after Sass changes run
+# bin/npm run build first. Exit status: 0 OK, 1 missing classes, 2 error.
+set -e
+
+mode=${1:-all}
+[ $# -gt 0 ] && shift
+
+case "$mode" in
+  code|content|all) ;;
+  -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  *) echo "Unknown mode: $mode (expected code, content, or all)" >&2; exit 2 ;;
+esac
+
+# Use the running cms container. "docker compose run" would start a new one,
+# which runs the full bootstrap (slow, noisy, and it rewrites samlauth config).
+if [ -z "$(docker compose ps --status running --quiet cms 2>/dev/null)" ]; then
+  echo "The cms container isn't running. Start the stack first: docker compose up -d" >&2
+  exit 2
+fi
+
+status=0
+
+if [ "$mode" != content ]; then
+  docker compose exec -T --workdir /var/www cms \
+    php scripts/css-class-check.php || status=$?
+fi
+
+if [ "$mode" != code ]; then
+  content_status=0
+  docker compose exec -T --workdir /var/www cms \
+    drush --root=/var/www/web php:script /var/www/scripts/css-class-check.php -- "$@" \
+    || content_status=$?
+  [ "$content_status" -gt "$status" ] && status=$content_status
+fi
+
+exit "$status"

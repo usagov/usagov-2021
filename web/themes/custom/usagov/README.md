@@ -35,6 +35,18 @@ There is a space for custom CSS and JS. More info will be available as work cont
 * Most files are settings for USWDS
 * Custom styles can go into `_usagov-styles.scss`
 
+### USWDS utility classes
+We don't generate every USWDS utility class; generating all of them made the
+stylesheet about 850 KB. A class we don't generate does nothing, and nothing
+warns you in the browser. If a utility class seems to have no effect:
+* Check the comment at the top of `sass/_uswds-theme.scss`. It lists what is
+  turned off and how to turn it back on.
+* Run `bin/css-class-check` from the repo root. `code` checks templates, JS,
+  modules, and config (CI runs this too); `content` checks CKEditor content and
+  other editor-entered classes in your local database.
+* Classes that are meant to have no CSS (JS hooks) go in
+  `scripts/css-class-check.allowlist`.
+
 ### Javascript
 * USWDS javascript is ccompiled and copied from the uswds within node_modules, so we won't be changing it.
 * Custom javascript can be added to the `/scripts` directory and then added to a drupal library wich can be referenced by any templates that need the custom javascript. [More info](https://www.drupal.org/docs/creating-custom-modules/adding-stylesheets-css-and-javascript-js-to-a-drupal-module#twig)
