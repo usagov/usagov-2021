@@ -1,0 +1,6 @@
+services:
+  usagov_contact_center.drush.contact_center:
+    class: 'Drupal\usagov_contact_center\Drush\Commands\ContactCenterCommands'
+    arguments: ['@usagov_contact_center.status', '@entity_type.manager']
+    tags:
+      - { name: drush.command }

@@ -1,10 +1,16 @@
-ARG NGINX_VERSION="1.30.1"
+# NGINX_VERSION picks both the base image tag and the source tarball the
+# ModSecurity module is compiled against; they must match or nginx refuses to
+# load the module. An ARG declared before FROM is only visible to FROM, so it
+# is re-declared (without a value, inheriting this one) after FROM below.
+# When updating NGINX_VERSION, also update NGINX_SHA512:
+#   curl -fsSL https://nginx.org/download/nginx-<version>.tar.gz | shasum -a 512
+ARG NGINX_VERSION="1.30.7"
 FROM nginx:${NGINX_VERSION}
 
 LABEL maintainer="USA.gov Web Ops"
 
-ARG NGINX_VERSION=1.30.1
-ARG NGINX_SHA512=a081ed49692948ea61bada05a9bade88f9899f843c8d5a72c0d5362e812c14e1ea12de729bcdfe93016323fb014681ddfa472f3352b5e83455991be715293211
+ARG NGINX_VERSION
+ARG NGINX_SHA512=c88979d6c4da0942110b2b78a5d1a4c62a3f1d943ec0a430f17df8f5d23c32620af44dc53569aac4f4fdd76a7a019dc97d7f994b87203ec35eafc9af8bc78555
 
 ARG GITBRANCH
 ENV GITBRANCH=${GITBRANCH:-none}
@@ -15,6 +21,13 @@ ENV GITCOMMIT=${GITCOMMIT:-none}
 ARG GITTAG
 ENV GITTAG=${GITTAG:-none}
 
+# NOTE: only the vars read by opt/modsecurity/activate-rules.sh take effect
+# (PARANOIA, ANOMALY_*, MODSEC_DEFAULT_PHASE*_ACTION, MODSEC_TAG, and the other
+# tx.* tunables). The MODSEC_REQ_BODY_*, MODSEC_RESP_BODY_*, MODSEC_PCRE_* and
+# MODSEC_RULE_ENGINE vars are inert here -- they are consumed by the upstream
+# owasp/modsecurity-crs image's templating, which this image does not use. The
+# values that actually apply are hardcoded in src-waf/opt/owasp-crs/modsecurity.conf.
+# Kept in sync with that file so they are not misleading.
 ENV APP_NAME=USAGov \
     ANOMALY_INBOUND=5 \
     ANOMALY_OUTBOUND=4 \
@@ -26,10 +39,11 @@ ENV APP_NAME=USAGov \
     MODSEC_PCRE_MATCH_LIMIT_RECURSION=500000 \
     MODSEC_REQ_BODY_ACCESS=on \
     MODSEC_REQ_BODY_LIMIT=13107200 \
-    MODSEC_REQ_BODY_NOFILES_LIMIT=131072 \
+    MODSEC_REQ_BODY_NOFILES_LIMIT=320000 \
     MODSEC_RESP_BODY_ACCESS=on \
     MODSEC_RESP_BODY_LIMIT=1048576 \
     MODSEC_RULE_ENGINE=on \
+    MODSEC_TAG=usagov-waf \
     MODSECURITY_ENGINE_VERSION="3.0.13" \
     MODSECURITY_NGINX_VERSION="1.0.3" \
     MODSECURITY_CRS_VERSION="4.10.0" \

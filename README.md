@@ -98,10 +98,16 @@ Once you finish the previous section, follow these steps to set up your USAgov d
 Once you finish the previous section, you may not see the images on the site. Please follow these steps to set up the media files:
 
 1. Download the latest ZIP file available from [our Google Drive](https://drive.google.com/drive/folders/1tI4k5qasEtmhxCBuznR3t0fe466milYk?usp=sharing).
-2. Go to the **root** of your USAgov project folder in your IDE or preferred file manager system in your computer.
-3. Locate the following folder: `s3/local/cms/public`.
-4. Unzip the downloaded ZIP file and place the files inside the `s3/local/cms/public` directory.
-5. Reload the `localhost` page in your browser. You should now see the images on the site.
+2. Move the ZIP file (don't unzip it) into the **root** of your USAgov project folder.
+3. With the site running (`docker compose up`), open a new terminal in your USAgov project folder and run this command, using the name of your ZIP file:
+
+    ```sh
+    bin/files-update files-public-prod_MM_DD_YYYY.zip
+    ```
+
+4. Reload the `localhost` page in your browser. You should now see the images on the site.
+
+The files are stored in a local stand-in for the S3 bucket we use on cloud.gov. See [Local S3 for dev](docs/Local_S3_for_Dev.md), which also covers moving your files over if you set up before we switched from MinIO.
 
 [back to top](#usagov-2021)
 
@@ -358,7 +364,7 @@ Once you determine which config changes will be needed you can go to the [Export
 
 ## USAgovTheme
 The USAgov theme is a subtheme of the USWDS_base theme.
-This project's default start procedure (`docker compose up`) will start a container to automatically watch for changes and recompile both the theme and the Benefit Finder frontend as needed.
+This project's default start procedure (`docker compose up`) will start a container to automatically watch for changes and recompile the theme as needed.
 
 The theme can be manually built at any time through gulp's build task. Any other gulp task can be triggered the same way.
 ```
@@ -374,25 +380,6 @@ bin/npm run build
 ```
 
 This theme adds `USWDS_CKEditor_Custom_Styles.scss` into the CKeditor frame.
-
-[back to top](#usagov-2021)
-
-## Benefit Finder
-The Benefit Finder source now lives in `sources/benefit-finder`, while the compiled
-Drupal module assets remain committed under `web/modules/custom/usagov_benefit_finder/modules/usagov_benefit_finder_app/usagov_benefit_finder_page`.
-
-Use the repo-level scripts to rebuild the committed assets:
-```
-# Rebuild benefit finder module assets
-./scripts/benefit-finder/build-module-assets.sh
-```
-
-To rebuild automatically while working on the Benefit Finder without Docker:
-```
-./scripts/benefit-finder/watch-module-assets.sh
-```
-
-`docker compose up` now starts the same Benefit Finder watcher automatically in the existing `node` container alongside the theme watcher. This workflow no longer depends on a Docker build stage.
 
 [back to top](#usagov-2021)
 

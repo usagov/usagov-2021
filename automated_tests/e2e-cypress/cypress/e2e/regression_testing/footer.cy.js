@@ -1,5 +1,6 @@
 const fixtures = require("../../fixtures/footer.json");
-const paths = ["/", "/es"];
+// USAGOV-2946: Spanish pages now redirect to English; /es paths removed.
+const paths = ["/"];
 
 paths.forEach((path, idx) => {
   let lang;
@@ -47,15 +48,25 @@ paths.forEach((path, idx) => {
     });
 
 
-    it(`${testName} 16: Footer: Subfooter indicating USAGov is official site appears at very bottom`, () => {
-      cy.get(".usa-identifier__section--usagov")
-        .should("have.attr", "aria-label", fixtures.official_guide[idx])
-        .find(".usa-identifier__identity")
-        .should("have.attr", "aria-label", fixtures.official_site[idx])
+    it(`${testName} 16: Footer: GSA seal identifier appears at very bottom`, () => {
+      cy.get(".usa-identifier")
+        .should("not.contain", fixtures.removed_tagline[idx]);
+      cy.get(".usa-identifier__section--masthead")
+        .should("have.attr", "aria-label", fixtures.agency_identifier[idx])
         .within(() => {
-          cy.get(".usa-identifier__identity-disclaimer:nth-of-type(1)")
-            .should("have.text", fixtures.official_guide[idx])
-          cy.get(".usa-identifier__identity-disclaimer:nth-of-type(2)")
+          cy.get(".usa-identifier__logo")
+            .should("have.attr", "href", fixtures.gsa_url)
+            .find("img")
+            .should("have.attr", "alt", fixtures.seal_alt[idx])
+            .and(($img) => {
+              expect($img[0].naturalWidth).to.be.greaterThan(0);
+            });
+          cy.get(".usa-identifier__identity")
+            .should("have.attr", "aria-label", fixtures.agency_description[idx]);
+          cy.get(".usa-identifier__identity-domain")
+            .should("have.text", fixtures.agency_domain[idx]);
+          cy.get(".usa-identifier__identity .usa-identifier__identity-disclaimer")
+            .first()
             .should("have.text", fixtures.official_site[idx])
             .find("a")
             .as("link")

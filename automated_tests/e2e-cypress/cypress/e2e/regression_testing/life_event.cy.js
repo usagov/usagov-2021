@@ -1,4 +1,5 @@
-const paths = ["/life-events", "/es/etapas-importantes-de-la-vida"];
+// USAGOV-2946: Spanish pages now redirect to English; /es paths removed.
+const paths = ["/life-events"];
 
 paths.forEach(path => {
   let lang;
@@ -145,6 +146,9 @@ paths.forEach(path => {
         cy.visit(path);
         }
         })
+    it('Share this page is not shown on the life events landing page', () => {
+        cy.get('#sm-share').should('not.exist')
+    })
     })
 
 })

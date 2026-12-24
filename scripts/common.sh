@@ -104,6 +104,27 @@ init_backup_system() {
 }
 
 # ===================================================================
+# SHELL UTILITIES
+# ===================================================================
+
+# Quote a string so it is safe to embed in a shell command string
+# (e.g. commands passed to cf ssh -c). POSIX-safe replacement for
+# bash's printf %q, which /bin/sh implementations like dash reject
+# with "printf: %q: invalid directive".
+# Wraps the value in single quotes, escaping any embedded single quotes.
+# Args:
+#   $1: value - String to quote
+shell_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+# Environment prep that must prefix every command run on the cms container
+# via `cf ssh -c`: /etc/profile exports the buildpack environment (PHP for
+# drush, aws cli paths) and /var/www is the app root the snapshot scripts
+# expect. Usage: cf ssh cms -c "$CMS_REMOTE_PREFIX && <command>"
+CMS_REMOTE_PREFIX=". /etc/profile && cd /var/www"
+
+# ===================================================================
 # OUTPUT AND LOGGING FUNCTIONS
 # ===================================================================
 
@@ -678,10 +699,13 @@ waf"
         first_container=false
 
         # Output container entry (no trailing comma on last line of this entry)
-        echo -n "    \"$container_name\": {"
-        echo -n "\"cci_build\": \"$container_build\", "
-        echo -n "\"digest\": \"$container_digest\""
-        echo -n "}"
+        # printf, not `echo -n`: bash in sh mode (macOS /bin/sh) prints a
+        # literal "-n" instead of suppressing the newline, which corrupts the
+        # JSON. dash accepts -n, so this only breaks off-container.
+        printf '%s' "    \"$container_name\": {"
+        printf '%s' "\"cci_build\": \"$container_build\", "
+        printf '%s' "\"digest\": \"$container_digest\""
+        printf '%s' "}"
     done
 
     echo ""
@@ -1036,36 +1060,42 @@ get_latest_s3_backup() {
 }
 
 # Validate output path to prevent path traversal attacks
+# On success echoes the normalized absolute path to stdout; validation
+# errors go to stderr so callers capturing stdout still surface them.
 validate_output_path() {
     local path="$1"
 
     if [ -z "$path" ]; then
-        print_status $RED "❌ Output path cannot be empty"
+        print_status $RED "❌ Output path cannot be empty" >&2
         return 1
     fi
 
     # Reject paths with suspicious patterns
     if echo "$path" | grep -qE '(\.\./|^/etc/|^/var/|^/usr/|^/bin/|^/sbin/)'; then
-        print_status $RED "❌ Invalid output path: $path"
-        print_status $YELLOW "   Path traversal or system directory access not allowed"
+        print_status $RED "❌ Invalid output path: $path" >&2
+        print_status $YELLOW "   Path traversal or system directory access not allowed" >&2
         return 1
     fi
 
-    # Convert to absolute path if relative
-    if [ "${path:0:1}" != "/" ]; then
-        path="$(pwd)/$path"
-    fi
+    # Convert to absolute path if relative (${path:0:1} is a bashism
+    # that /bin/sh implementations like dash reject with "Bad substitution")
+    case "$path" in
+        /*) ;;
+        *) path="$(pwd)/$path" ;;
+    esac
 
-    # Ensure path is under /tmp or current working directory
+    # Ensure path is under /tmp or the current working directory.
+    # Quoted case patterns match literally, so a pwd containing regex
+    # metacharacters can't loosen the check the way the old grep could.
     local allowed=false
-    if echo "$path" | grep -q "^/tmp/"; then
-        allowed=true
-    elif echo "$path" | grep -q "^$(pwd)"; then
-        allowed=true
-    fi
+    case "$path" in
+        /tmp/*) allowed=true ;;
+        "$(pwd)"|"$(pwd)"/*) allowed=true ;;
+    esac
 
     if [ "$allowed" = "false" ]; then
-        handle_error "Output path must be under /tmp or current directory" "validation" "return"
+        handle_error "Output path must be under /tmp or current directory" "validation" "return" >&2
+        return 1
     fi
 
     echo "$path"
@@ -1633,6 +1663,14 @@ prepare_drupal_state() {
         return 1
     fi
 
+    # Every step below runs drush with stderr suppressed; fail loudly up
+    # front instead of cascading generic errors when it is not on PATH
+    if ! command -v drush >/dev/null 2>&1; then
+        print_status $RED "❌ drush not found on PATH - cannot manage Drupal state"
+        print_status $YELLOW "   This must run on the cms container via manager.sh (which sets up PATH)"
+        return 1
+    fi
+
     capture_drupal_state
 
     case "$state_type" in
@@ -1762,6 +1800,14 @@ restore_drupal_state() {
         return 1
     fi
 
+    # Every step below runs drush with stderr suppressed; fail loudly up
+    # front instead of cascading generic errors when it is not on PATH
+    if ! command -v drush >/dev/null 2>&1; then
+        print_status $RED "❌ drush not found on PATH - cannot manage Drupal state"
+        print_status $YELLOW "   This must run on the cms container via manager.sh (which sets up PATH)"
+        return 1
+    fi
+
     if [ "$DRUPAL_STATE_CAPTURED" = "true" ]; then
         target_maintenance_mode="$SAVED_MAINTENANCE_MODE"
         target_tome_disabled="$SAVED_TOME_DISABLED"
@@ -1792,6 +1838,7 @@ restore_drupal_state() {
             ;;
 
         "both")
+            local maintenance_failed=false
             print_status $YELLOW "🚧 Restoring maintenance mode to: $target_maintenance_mode..."
             if drush sset system.maintenance_mode "$target_maintenance_mode" 2>/dev/null && drush cr 2>/dev/null; then
                 local maint_mode=$(drush sget system.maintenance_mode 2>/dev/null)
@@ -1799,6 +1846,8 @@ restore_drupal_state() {
                 audit_log "maintenance_mode_restore" "success" "Maintenance mode restored" "maint_mode_state=\"${maint_mode}\""
             else
                 print_status $RED "❌ Failed to restore maintenance mode"
+                audit_log "maintenance_mode_restore" "failure" "Failed to restore maintenance mode"
+                maintenance_failed=true
             fi
 
             if [ "$target_tome_disabled" = "1" ]; then
@@ -1809,6 +1858,10 @@ restore_drupal_state() {
                 drush sdel usagov.tome_run_disabled 2>/dev/null || return 1
             fi
             audit_log "tome_state_restore" "success" "Tome state restored" "tome_disabled_state=\"$target_tome_disabled\""
+
+            # Tome succeeded, but "both" is only a success if maintenance
+            # mode was restored too
+            [ "$maintenance_failed" = "true" ] && return 1
             ;;
     esac
 
@@ -1950,6 +2003,22 @@ state_command() {
     fi
 }
 
+# Classify what `cf ssh-enabled APP` / `cf space-ssh-allowed SPACE` report.
+# Both print "ssh support is enabled|disabled ..."; stderr is folded in so a
+# failed lookup (no permission, unknown space) falls through to "unknown"
+# rather than being misreported as disabled.
+# Args: the cf command to run and its arguments
+# Echoes: "enabled", "disabled", or "unknown"
+_cf_ssh_state() {
+    local out
+    out=$("$@" 2>&1)
+    case "$out" in
+        *disabled*) echo "disabled" ;;
+        *enabled*)  echo "enabled" ;;
+        *)          echo "unknown" ;;
+    esac
+}
+
 # Explain why a `cf ssh` (or `cf app`) call failed or returned no output.
 # Call this from a failure path only - it probes the CF session to find the
 # first broken link in the chain (CLI missing, not logged in, app
@@ -2004,10 +2073,40 @@ diagnose_cf_ssh_failure() {
         return 1
     fi
 
-    if ! cf ssh-enabled "$app" 2>/dev/null | grep -qi 'enabled'; then
+    # SSH can be blocked in two independent places - on the space
+    # (cf disallow-space-ssh) and on the app (cf disable-ssh) - and both must
+    # be on for `cf ssh` to work. A failed `cf ssh` looks identical either
+    # way, so report the state of both layers before naming a fix.
+    local space_ssh="unknown" app_ssh
+    if [ -n "$space" ]; then
+        space_ssh=$(_cf_ssh_state cf space-ssh-allowed "$space")
+    fi
+    app_ssh=$(_cf_ssh_state cf ssh-enabled "$app")
+
+    if [ "$space_ssh" = "disabled" ] || [ "$app_ssh" = "disabled" ]; then
+        # Name the fix only for the layer that is actually blocking, so the
+        # message never tells anyone to re-enable something already on.
+        # `cf ssh-enabled` folds the space setting into its answer, so while
+        # the space is disallowed the app line cannot be trusted on its own -
+        # say that rather than pointing at cf enable-ssh for no reason.
+        local space_line app_line
+        if [ "$space_ssh" = "disabled" ]; then
+            space_line="disabled  → fix: cf allow-space-ssh ${space:-<space>}"
+            app_line="$app_ssh"
+            [ "$app_ssh" = "disabled" ] && app_line="disabled (a disallowed space reports this too)"
+        else
+            space_line="$space_ssh"
+            app_line="$app_ssh"
+            [ "$app_ssh" = "disabled" ] && app_line="disabled  → fix: cf enable-ssh $app"
+        fi
         {
-            print_status $RED "❌ SSH access to '$app' is disabled in space '${space:-unknown}'"
-            print_status $YELLOW "   Enable it with: cf enable-ssh $app (then restart the app)"
+            print_status $RED "❌ SSH to '$app' is blocked in space '${space:-unknown}'"
+            print_status $YELLOW "   'cf ssh' needs SSH allowed on the space AND enabled on the app:"
+            print_status $YELLOW "     space '${space:-unknown}': $space_line"
+            print_status $YELLOW "     app '$app': $app_line"
+            if [ "$space_ssh" = "disabled" ]; then
+                print_status $YELLOW "   Allowing the space takes effect immediately - no app restart needed."
+            fi
         } >&2
         return 1
     fi
@@ -2078,7 +2177,7 @@ remote_state_command() {
     fi
 
     local _cmd
-    _cmd=$(printf '. /etc/profile && cd /var/www && scripts/snapshot/manager.sh state %q %q %q' "$action" "$state_type" "$max_wait")
+    _cmd="$CMS_REMOTE_PREFIX && scripts/snapshot/manager.sh state $(shell_quote "$action") $(shell_quote "$state_type") $(shell_quote "$max_wait")"
     cf ssh cms -c "$_cmd"
     local _rc=$?
     if [ $_rc -ne 0 ]; then
@@ -2117,7 +2216,7 @@ setup_s3_vars() {
         export APP_SPACE
     fi
 
-    # endpoint and ssl specifications only necessary on local for minio support
+    # endpoint and ssl specifications only necessary for the local S3 service (SeaweedFS)
     if [ -z "$S3_EXTRA_PARAMS" ]; then
         S3_EXTRA_PARAMS=""
         if [ "${APP_SPACE}" = "local" ]; then
@@ -2131,4 +2230,118 @@ setup_s3_vars() {
         print_status $RED "❌ Error: Could not determine S3 bucket name. Make sure VCAP_SERVICES is set."
         return 1
     fi
+}
+
+# Confirm every object under a bucket prefix can be fetched anonymously.
+# nginx serves cms/public (as /s3/files) and the static site (web/) by
+# proxying unsigned requests straight to the bucket, and the bucket itself is
+# private - so an object is only servable if it carries the public-read ACL.
+# A sync that leaves the ACL off still exits 0, which is how a downsync once
+# reported success while every image in the CMS was broken. This makes the
+# same request nginx makes, so a missing ACL, a bucket policy change or a bad
+# endpoint all fail here instead. HEAD requests only; nothing is downloaded.
+# NIST 800-53: CP-10 - Information System Recovery and Reconstitution
+# NIST 800-53: AC-22 - Publicly Accessible Content
+# Args:
+#   $1: prefix - Bucket prefix without slashes (cms/public or web)
+# Requires: setup_s3_vars, curl with --parallel, php (to URL-encode keys)
+# Returns: 0 when every object answered 200 (or the prefix is empty);
+#          1 otherwise, after saying what failed and why
+verify_s3_prefix_readable() {
+    local prefix="$1"
+    local work_dir
+    local endpoint
+    local host
+    local total
+    local answered
+    local readable
+
+    if [ "${APP_SPACE}" = "local" ]; then
+        print_status $YELLOW "⏭️  Skipping the public readability check for $prefix/ in local"
+        return 0
+    fi
+
+    # The same host bootstrap.sh gives nginx: S3_HOST, else <bucket>.<fips_endpoint>
+    endpoint=$(echo "$VCAP_SERVICES" | jq -r '.["s3"][]? | select(.name == "storage") | .credentials.fips_endpoint' 2>/dev/null)
+    host="${S3_HOST:-$BUCKET_NAME.$endpoint}"
+    if [ -z "$S3_HOST" ] && { [ -z "$BUCKET_NAME" ] || [ -z "$endpoint" ] || [ "$endpoint" = "null" ]; }; then
+        print_status $RED "❌ Cannot check $prefix/: no bucket or fips_endpoint in VCAP_SERVICES"
+        return 1
+    fi
+
+    if ! work_dir=$(mktemp -d); then
+        print_status $RED "❌ Cannot check $prefix/: could not create a temp directory"
+        return 1
+    fi
+
+    # `aws s3 ls` exits 1 for an empty prefix as well as for a real error, so
+    # tell them apart by whether it complained - a failed listing must not
+    # pass as "nothing to check"
+    if ! aws s3 ls "s3://$BUCKET_NAME/$prefix/" --recursive $S3_EXTRA_PARAMS \
+        > "$work_dir/listing" 2> "$work_dir/listing.err" \
+        && [ -s "$work_dir/listing.err" ]; then
+        print_status $RED "❌ Cannot check $prefix/: listing the bucket failed"
+        tail -3 "$work_dir/listing.err" | sed 's/^/     /'
+        rm -rf "$work_dir"
+        return 1
+    fi
+
+    # Lines are "date time size key" and keys contain spaces, so strip the
+    # first three fields rather than taking $4. Folder markers (trailing /)
+    # are never served.
+    sed 's/^[^ ]* [^ ]*  *[0-9][0-9]* //' "$work_dir/listing" | grep -v '/$' > "$work_dir/keys"
+    total=$(($(wc -l < "$work_dir/keys")))
+    if [ "$total" -eq 0 ]; then
+        print_status $YELLOW "⚠️  No objects under $prefix/ - nothing to check"
+        rm -rf "$work_dir"
+        return 0
+    fi
+
+    # Keys routinely carry spaces, parentheses and non-ASCII characters
+    # ("Screen Shot 2022-11-07 at 11.28.42 AM.png"), so percent-encode each
+    # path segment before it goes into a URL. php's stderr is kept aside: the
+    # New Relic agent logs its startup there on every CLI run.
+    if ! php -r 'while (($k = fgets(STDIN)) !== false) { echo implode("/", array_map("rawurlencode", explode("/", rtrim($k, "\n")))), "\n"; }' \
+        < "$work_dir/keys" > "$work_dir/paths" 2> "$work_dir/php.err"; then
+        print_status $RED "❌ Cannot check $prefix/: could not URL-encode the object keys"
+        tail -3 "$work_dir/php.err" | sed 's/^/     /'
+        rm -rf "$work_dir"
+        return 1
+    fi
+    awk -v base="https://$host/" '{ printf "url = \"%s%s\"\noutput = \"/dev/null\"\n", base, $0 }' \
+        "$work_dir/paths" > "$work_dir/curl.conf"
+
+    print_status $BLUE "🔍 Checking that $total objects under $prefix/ are publicly readable..."
+    # No credentials and no signing - the request nginx's proxy_pass makes
+    curl --parallel --parallel-max 32 --head --silent --show-error --retry 2 --max-time 30 \
+        --write-out '%{http_code} %{url_effective}\n' --config "$work_dir/curl.conf" \
+        < /dev/null > "$work_dir/results" 2> "$work_dir/curl.err"
+
+    answered=$(($(wc -l < "$work_dir/results")))
+    readable=$(($(grep -c '^200 ' "$work_dir/results")))
+    if [ "$readable" -eq "$total" ]; then
+        print_status $GREEN "✅ All $total objects under $prefix/ are publicly readable"
+        rm -rf "$work_dir"
+        return 0
+    fi
+
+    # Keys and URLs go through printf '%s', never print_status: they are full
+    # of %XX escapes that print_status would read as printf directives
+    print_status $RED "❌ $((total - readable)) of $total objects under $prefix/ cannot be read anonymously"
+    grep -v '^200 ' "$work_dir/results" | awk '{print $1}' | sort | uniq -c | while read -r count code; do
+        case "$code" in
+            403) printf '     %s x HTTP 403 - object lacks the public-read ACL (or the bucket denies anonymous reads)\n' "$count" ;;
+            404) printf '     %s x HTTP 404 - object disappeared after it was listed\n' "$count" ;;
+            000) printf '     %s x no response from https://%s\n' "$count" "$host" ;;
+            *)   printf '     %s x HTTP %s\n' "$count" "$code" ;;
+        esac
+    done
+    if [ "$answered" -lt "$total" ]; then
+        printf '     %s requests never completed:\n' "$((total - answered))"
+        tail -3 "$work_dir/curl.err" | sed 's/^/       /'
+    fi
+    printf '   First failures:\n'
+    grep -v '^200 ' "$work_dir/results" | head -5 | sed 's/^/     /'
+    rm -rf "$work_dir"
+    return 1
 }

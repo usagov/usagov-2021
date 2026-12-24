@@ -22,7 +22,11 @@
 - [Federal and state directories](docs/Federal_Directory.md)
   - See also [USAGov Directories module](#usagov-directories)
 - [Redirects](docs/redirects.md)
-- [MinIO for local dev](docs/MinIO_for_Dev.md): You probably won't need this unless you're modifying the MinIO setup
+- [Local S3 for dev](docs/Local_S3_for_Dev.md): How the local stand-in for the S3 bucket (SeaweedFS) works, loading public files, and moving over from MinIO
+
+## AI coding agents
+- [AGENTS.md](AGENTS.md): Instructions for AI coding agents working in this repo
+- [Cloud.gov instruction files](.github/README-agents.md): Index of the task-specific `*.instructions.md` files in `.github/`
 
 ## Custom modules with useful documentation
 ### USAGov directories
@@ -31,7 +35,6 @@
 - [Importing federal records](web/modules/custom/usagov_directories/docs/Importing_Federal_Agency_Records.md)
 
 ### Benefit finder
-- [Overview](web/modules/custom/usagov_benefit_finder/README.md)
 
 ### Smaller stuff
 - [USAgov USWDS paragraph component mod(s)](web/modules/custom/usagov_uswds_paragraph_components_mods/README.md)

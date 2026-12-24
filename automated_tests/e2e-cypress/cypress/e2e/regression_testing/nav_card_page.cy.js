@@ -1,4 +1,5 @@
-const paths = ["/disasters-and-emergencies", "/es/desastres-emergencias"];
+// USAGOV-2946: Spanish pages now redirect to English; /es paths removed.
+const paths = ["/disasters-and-emergencies"];
 
 paths.forEach(path => {
   let lang;
@@ -85,5 +86,8 @@ paths.forEach(path => {
             }
         }
         })
+    it('Share this page is not shown on topic nav pages', () => {
+        cy.get('#sm-share').should('not.exist')
+    })
     })
 })
