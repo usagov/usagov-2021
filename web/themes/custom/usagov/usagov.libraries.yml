@@ -9,6 +9,7 @@ global-styling:
     scripts/newFooter.js: {}
     scripts/phoneForMobile.js: {}
     scripts/callCenterWaitTimeLookup.js: {}
+    scripts/lastUpdatedVisibility.js: {}
     scripts/accessibleButtonLinks.js: {}
   dependencies:
     - core/drupal
@@ -33,13 +34,6 @@ wizardStepTaxonomy:
   js:
     scripts/wizardStepTaxonomy.js: {}
     scripts/wizardChecked.js: {}
-  dependencies:
-    - core/drupal
-    - core/jquery
-
-stateDirectory:
-  js:
-    scripts/stateDirectory.js: {}
   dependencies:
     - core/drupal
     - core/jquery

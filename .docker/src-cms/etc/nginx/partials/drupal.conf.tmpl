@@ -7,6 +7,12 @@
     set_real_ip_from       10.0.0.0/8;
     real_ip_recursive      on;
 
+    # Redirect REST XML wrapper requests
+    # Matches URLs like /rest/type/taxonomy_term?_wrapper_format=xml&...
+    if ($request_uri ~ ^/rest/type/taxonomy_term.*_wrapper_format=xml.*) {
+        return 302 /rest/type/taxonomy_term;
+    }
+
     location ~ ^${S3_PROXY_PATH_CMS}/(.*) {
         error_page 404 403 @notFoundInS3;
 
@@ -18,6 +24,9 @@
 
         set $s3file "${S3_PROXY_CMS}/$1";
         proxy_pass https://$s3file;
+        # Don't send headers or body to S3.
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
     }
     location @notFoundInS3 {
         expires max;
@@ -64,6 +73,15 @@
     # Block access to scripts in site files directory
     location ~ ^/sites/[^/]+/files/.*\.php$ {
         deny all;
+    }
+
+    # Secure the Drupal installer; the site is already installed.
+    # SA-CORE-2026-017 / SA-CORE-2026-019 exploit install.php.
+    # Exact match takes precedence over the \.php$ handler below.
+    # NIST 800-53: CM-7 - Least Functionality
+    # NIST 800-53: AC-3 - Access Enforcement
+    location = /core/install.php {
+        return 404;
     }
 
     # Allow "Well-Known URIs" as per RFC 5785

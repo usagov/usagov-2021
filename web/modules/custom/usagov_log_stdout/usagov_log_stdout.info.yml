@@ -1,0 +1,7 @@
+name: 'USAGov Log Stdout'
+type: module
+description: 'Escapes the values in log_stdout entries so the [drupal ...] lines stay valid JSON for New Relic.'
+package: USAGov
+core_version_requirement: ^10 || ^11
+dependencies:
+  - log_stdout:log_stdout

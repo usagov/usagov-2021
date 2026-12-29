@@ -9,6 +9,9 @@
 	{% else %}
 		{{ drupal_menu('primary-footer', expand=true) }}
 	{% endif %}
-	{% include '@usagov/footer-secondary.html.twig' %}
+	{# USAGOV-2997: the light-blue secondary section only holds the contact center block. #}
+	{% if contact_center_enabled ?? true %}
+		{% include '@usagov/footer-secondary.html.twig' %}
+	{% endif %}
 	{% include '@usagov/footer-identifier.html.twig' %}
 </footer>

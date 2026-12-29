@@ -34,6 +34,7 @@ A revamped USA.gov site using Drupal 10 and Cloud Foundry
 - [Troubleshooting](#troubleshooting)
   - [If CMS Password is Not Accepted:](#if-cms-password-is-not-accepted)
   - [More Info on Cloud Foundry \& Cloud.gov](#more-info-on-cloud-foundry--cloudgov)
+- [Public domain](#public-domain)
 
 ## Prerequisites
 
@@ -97,10 +98,16 @@ Once you finish the previous section, follow these steps to set up your USAgov d
 Once you finish the previous section, you may not see the images on the site. Please follow these steps to set up the media files:
 
 1. Download the latest ZIP file available from [our Google Drive](https://drive.google.com/drive/folders/1tI4k5qasEtmhxCBuznR3t0fe466milYk?usp=sharing).
-2. Go to the **root** of your USAgov project folder in your IDE or preferred file manager system in your computer.
-3. Locate the following folder: `s3/local/cms/public`.
-4. Unzip the downloaded ZIP file and place the files inside the `s3/local/cms/public` directory.
-5. Reload the `localhost` page in your browser. You should now see the images on the site.
+2. Move the ZIP file (don't unzip it) into the **root** of your USAgov project folder.
+3. With the site running (`docker compose up`), open a new terminal in your USAgov project folder and run this command, using the name of your ZIP file:
+
+    ```sh
+    bin/files-update files-public-prod_MM_DD_YYYY.zip
+    ```
+
+4. Reload the `localhost` page in your browser. You should now see the images on the site.
+
+The files are stored in a local stand-in for the S3 bucket we use on cloud.gov. See [Local S3 for dev](docs/Local_S3_for_Dev.md), which also covers moving your files over if you set up before we switched from MinIO.
 
 [back to top](#usagov-2021)
 
@@ -146,7 +153,9 @@ We use [Cypress](http://www.cypress.io). Note that we use only the Cypress App, 
 2. Run `docker compose build cypress` to rebuild the cypress container with the new environment variables.
 3. Run `bin/cypress-ssh` to open a shell in the cypress container
 
-   You can run `npx cypress run --spec cypress/e2e` to run the entire test suite, or specify a smaller subset like `cypress/e2e/functional`.
+   Run `npm run cy:run:regression` to execute the regression test suite. To run a smaller subset, pass a specific regression spec or directory, such as `npm run cy:run -- --spec cypress/e2e/regression_testing/homepage.cy.js`.
+   The extra `--` tells npm to pass the following arguments through to Cypress unchanged. `npm run cy:run` runs every Cypress spec, including older and example tests.
+   These scripts default to Chromium; set `CYPRESS_BROWSER=firefox` first if you want to try a different browser.
 
    The **Report** will be written to `automated_tests/e2e-cypress/cypress/reports/html/index.html` and you can open it
 in your web browser by navigating to that file. Cypress will report that it wrote the tests to
@@ -204,7 +213,7 @@ Note that this address will change if you change networks, or if you disconnect 
    ```
    You should see a message like `10.0.0.200 being added to access control list`. (If you see `no DISPLAY is set`, that might mean you didn't reboot after installing XQuartz.)
 2. Edit `env.local.cypress`. The `DISPLAY` variable should be set to your local IP address with `:0` after it, for example, `DISPLAY=10.0.0.200:0`
-3. Run `docker compose up` to rebuild the cypress container with the new environment variable. Alternatively, you can set the DISPLAY variable in the shell you get by running `bin/cypress-ssh`.
+3. Run `docker compose up` to rebuild the cypress container with the new environment variable. Alternatively, you can set the DISPLAY variable in the shell you get by running `bin/cypress-ssh` and then use `npm run cy:open`.
 
 [back to top](#usagov-2021)
 
@@ -278,7 +287,7 @@ destroying the existing containers, networks, and volumes the procedure is the s
 ### Docker cleanup
 ```
 docker compose down
-docker system prune
+docker system prune --filter "label=com.docker.compose.project=usagov-2021"
 ```
 
 Refer to [Full Project Setup](#setting-up-the-project) section above to continue the setup.
@@ -443,3 +452,16 @@ bin/cloudgov/deploy TAGNAME
 
 ## More info on Cloud Foundry & Cloud.gov
 This repository was loosely based off of Cloud.gov's [cf-ex-drupal8 repo](https://github.com/cloud-gov/cf-ex-drupal8). Their README may provide other useful info.
+
+
+## Contributing
+
+See [CONTRIBUTING](CONTRIBUTING.md) for additional information.
+
+## Public domain
+
+This project is in the worldwide [public domain](LICENSE.md). As stated in [CONTRIBUTING](CONTRIBUTING.md):
+
+> This project is in the public domain within the United States, and copyright and related rights in the work worldwide are waived through the [CC0 1.0 Universal public domain dedication](https://creativecommons.org/publicdomain/zero/1.0/).
+>
+> All contributions to this project will be released under the CC0 dedication. By submitting a pull request, you are agreeing to comply with this waiver of copyright interest.

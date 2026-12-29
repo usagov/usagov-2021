@@ -1,0 +1,27 @@
+# Upstream allowlist. Included by proxy-to-app.conf just before proxy_pass,
+# after $cf_destination_host has been worked out.
+#
+# The WAF chooses its upstream from the X-CF-Forwarded-Url request header.
+# GoRouter sets that header on route-service traffic, but anyone can also call
+# this app's own route (waf-route-<space>-usagov.app.cloud.gov) directly and
+# set the header to whatever they like. Without this check the WAF proxies to
+# any host the caller names. Only this space's own CMS, www/beta and api-proxy
+# apps are allowed; anything else is refused with 421 Misdirected Request.
+#
+# NIST 800-53: SC-7 - Boundary Protection
+# NIST 800-53: AC-4 - Information Flow Enforcement
+#
+# docker-entrypoint-waf.sh fills in ${WAF_SPACE} (from VCAP_APPLICATION, or the
+# WAF_SPACE env var for local testing). If the space is missing or invalid, the
+# entrypoint replaces the generated file with an unconditional refusal.
+
+set $waf_upstream_allowed 0;
+if ($cf_destination_host ~ "^(cms|www|beta)-${WAF_SPACE}-usagov\.apps\.internal$") {
+  set $waf_upstream_allowed 1;
+}
+if ($cf_destination_host = "api-proxy-${WAF_SPACE}-usagov.apps.internal:61443") {
+  set $waf_upstream_allowed 1;
+}
+if ($waf_upstream_allowed = 0) {
+  return 421;
+}

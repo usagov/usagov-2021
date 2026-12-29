@@ -1,6 +1,7 @@
-const paths = ["/", "/es"];
-const state_directory_paths = ["/state-governments", "/es/gobiernos-estatales"];
-const alaska_paths = ["/states/alaska", "/es/estados/alaska"];
+// USAGOV-2946: Spanish pages now redirect to English; /es paths removed.
+const paths = ["/"];
+const state_directory_paths = ["/state-governments"];
+const alaska_paths = ["/states/alaska"];
 
 paths.forEach((path, idx) => {
   let lang;
@@ -17,11 +18,8 @@ paths.forEach((path, idx) => {
       });
       it("BTE 50A: Landing page: state drop-down", () => {
         // testing dropdown menu on click
-        cy.get("[data-test='stateInput']")
-          .click()
-          .then(($p) => {
-            cy.get("[data-test='stateDropDown']").should("be.visible");
-          });
+        cy.get("[data-test='stateInput']").click();
+        cy.get("[data-test='stateDropDown']").should("be.visible");
       });
 
       it("BTE 50B: Landing page: state drop-down", () => {
@@ -77,11 +75,8 @@ context("50 State Pages", () => {
 
   it("BTE 52A: 50-state pages: state drop-down", () => {
     // testing dropdown menu on click
-    cy.get("[data-test='stateInput']")
-      .click()
-      .then(($p) => {
-        cy.get("[data-test='stateDropDown']").should("be.visible");
-      });
+    cy.get("[data-test='stateInput']").click();
+    cy.get("[data-test='stateDropDown']").should("be.visible");
   });
 
   it("BTE 52B: 50-state pages: state drop-down", () => {

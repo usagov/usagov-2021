@@ -1,0 +1,100 @@
+<?php
+
+/**
+ * @file
+ * Shows or hides USAGov Contact Center information site-wide.
+ *
+ * The switch is a State flag set with `drush usagov:contact-center:off` and
+ * `drush usagov:contact-center:on` (see ContactCenterStatus). While it is off:
+ *  - the header phone number (desktop and mobile menu), the footer "USAGov
+ *    Contact Center" section and the "Have a question?" box are not rendered;
+ *  - the pages in ContactCenterStatus::HIDDEN_NODE_IDS (Contact us, Call
+ *    USAGov, Chat with USAGov, Report a website issue, the USAGov Contact
+ *    Center page, and their Spanish equivalents) deny view access to everyone
+ *    without "bypass node access". That removes them from every menu, the
+ *    sitemap and the Tome static export.
+ */
+
+use Drupal\block\BlockInterface;
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
+use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\node\NodeInterface;
+use Drupal\usagov_contact_center\ContactCenterStatus;
+
+/**
+ * Implements hook_block_access().
+ */
+function usagov_contact_center_block_access(BlockInterface $block, string $operation, AccountInterface $account): AccessResultInterface {
+  if ($operation !== 'view' || !in_array($block->id(), ContactCenterStatus::BLOCK_IDS, TRUE)) {
+    return AccessResult::neutral();
+  }
+  $status = _usagov_contact_center_status();
+  return AccessResult::forbiddenIf(!$status->isEnabled(), 'Contact center information is turned off.')
+    ->addCacheableDependency($status->getCacheableMetadata());
+}
+
+/**
+ * Implements hook_node_access().
+ */
+function usagov_contact_center_node_access(NodeInterface $node, string $operation, AccountInterface $account): AccessResultInterface {
+  if ($operation !== 'view') {
+    return AccessResult::neutral();
+  }
+  $status = _usagov_contact_center_status();
+  // Every node carries the tag, so flipping the switch re-checks access
+  // for any page, not only the ones listed when it was cached.
+  return AccessResult::forbiddenIf($status->isHiddenNode($node->id()), 'Contact center pages are turned off.')
+    ->addCacheableDependency($status->getCacheableMetadata());
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for page templates.
+ *
+ * Exposes `contact_center_enabled` so the theme can drop wrappers that would
+ * otherwise render empty (the header phone column and the footer's light-blue
+ * contact section).
+ *
+ * @param array<string, mixed> $variables
+ *   Template variables.
+ */
+function usagov_contact_center_preprocess_page(array &$variables): void {
+  _usagov_contact_center_add_variable($variables);
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for usagov_menu_mobile.
+ *
+ * The mobile menu wraps the top_nav_mobile region (the phone link) in its own
+ * box, which would otherwise render empty.
+ *
+ * @param array<string, mixed> $variables
+ *   Template variables.
+ */
+function usagov_contact_center_preprocess_usagov_menu_mobile(array &$variables): void {
+  _usagov_contact_center_add_variable($variables);
+}
+
+/**
+ * Adds `contact_center_enabled` and its cacheability to template variables.
+ *
+ * @param array<string, mixed> $variables
+ *   Template variables.
+ */
+function _usagov_contact_center_add_variable(array &$variables): void {
+  $status = _usagov_contact_center_status();
+  $variables['contact_center_enabled'] = $status->isEnabled();
+  $cacheability = CacheableMetadata::createFromRenderArray($variables)
+    ->merge($status->getCacheableMetadata());
+  $variables['#cache']['tags'] = $cacheability->getCacheTags();
+  $variables['#cache']['contexts'] = $cacheability->getCacheContexts();
+  $variables['#cache']['max-age'] = $cacheability->getCacheMaxAge();
+}
+
+/**
+ * Returns the contact center status service.
+ */
+function _usagov_contact_center_status(): ContactCenterStatus {
+  return \Drupal::service('usagov_contact_center.status');
+}

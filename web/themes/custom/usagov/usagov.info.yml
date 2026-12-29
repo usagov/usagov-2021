@@ -4,13 +4,15 @@ base theme: uswds_base
 name: 'USAgov'
 description: 'Uses the USWDS Base and requires download of the USWDS assets'
 package: 'USWDS Base'
-core_version_requirement: ^9 || ^10
+core_version_requirement: ^10 || ^11
 logo: 'logo.png'
 screenshot: 'screenshot.png'
 
 regions:
   header_top: 'Above Header'
   header: 'Header'
+  top_nav: 'Top Nav'
+  top_nav_mobile: 'Top Nav Mobile'
   primary_menu: 'Primary Menu'
   secondary_menu: 'Secondary Menu'
   sidebar_first: 'First sidebar'
@@ -20,6 +22,7 @@ regions:
   help: 'Help'
   hero: 'Hero'
   content: 'Content'
+  question_box: 'Question Box'
   footer_menu: 'Footer Menu'
   footer: 'Primary Footer'
   footer_secondary: 'Secondary Footer'

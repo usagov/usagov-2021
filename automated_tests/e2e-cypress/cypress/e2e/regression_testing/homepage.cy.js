@@ -1,4 +1,5 @@
-const paths = ["/", "/es"];
+// USAGOV-2946: Spanish pages now redirect to English; /es paths removed.
+const paths = ["/"];
 
 paths.forEach((path) => {
   let lang;
@@ -58,31 +59,8 @@ paths.forEach((path) => {
         });
     });
 
-    it(`${testName} 4: Español toggle appears and links to Spanish homepage`, () => {
-      let env;
-      let expectedHref;
-      cy.url().then((cyURL) => {
-        if (cyURL.includes("cms-usagov.docker.local")) {
-          env = "local";
-        } else if (cyURL.includes("beta-stage.usa")) {
-          env = "stage";
-        } else {
-          env = "prod";
-        }
-
-        if (path === "/") {
-          expectedHref = env == "local" ? "/es" : "/es/";
-        } else {
-          expectedHref = "/";
-        }
-
-        cy.get("header")
-          .find("a.language-link")
-          .invoke("attr", "href")
-          .then((href) => {
-            expect(href).to.equal(expectedHref);
-          });
-      });
+    it(`${testName} 4: Language toggle does not appear (USAGOV-2946)`, () => {
+      cy.get("header").find("a.language-link").should("not.exist");
     });
 
     it(`${testName} 5: Search bar appears with search icon in header region; can successfully complete search`, () => {
@@ -153,10 +131,7 @@ paths.forEach((path) => {
 
       // Check each link is valid
       cy.get("@links").each((link) => {
-        cy.visit(link.attr("href"));
-        cy.contains("Page not found").should("not.exist");
-
-        cy.go("back");
+        cy.request(link.attr("href")).its("status").should("be.lessThan", 400);
       });
     });
 

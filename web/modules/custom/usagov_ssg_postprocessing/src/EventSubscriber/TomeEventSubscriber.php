@@ -63,7 +63,7 @@ class TomeEventSubscriber implements EventSubscriberInterface {
    * @param \Drupal\tome_static\Event\CollectPathsEvent $event
    *   The collect paths event.
    */
-  public function excludeDirectories(CollectPathsEvent $event) {
+  public function excludeDirectories(CollectPathsEvent $event): void {
     $excluded_directories = self::getExcludedDirectories();
     $paths = $event->getPaths(TRUE);
     foreach ($paths as $path => $metadata) {
@@ -117,10 +117,10 @@ class TomeEventSubscriber implements EventSubscriberInterface {
   /**
    * Returns per-site excluded directory paths.
    *
-   * @return array
+   * @return array<mixed>
    *   An array of excluded paths.
    */
-  public static function getExcludedDirectories() {
+  public static function getExcludedDirectories(): array {
     $excluded_paths = [];
     $site_paths = Settings::get('usagov_tome_static_path_exclude_directories', []);
     if (is_array($site_paths)) {
@@ -138,9 +138,13 @@ class TomeEventSubscriber implements EventSubscriberInterface {
    * @param \Drupal\tome_static\Event\ModifyHtmlEvent $event
    *   The event.
    */
-  public function modifyHtml(ModifyHtmlEvent $event) {
+  public function modifyHtml(ModifyHtmlEvent $event): void {
     $html = $event->getHtml();
     $html5 = new HTML5();
+
+    // QuickFix for USAGOV-2312. We want to remove this meta-data.
+    $html = str_replace('xmlns:xlink="http://www.w3.org/1999/xlink"', '', $html);
+    $event->setHtml($html); // just in case setHtml() dosnt get caled later
 
     // LIBXML_SCHEMA_CREATE fixes a problem wherein DOMDocument would remove closing HTML
     // tags within quoted text in a script element. See https://bugs.php.net/bug.php?id=74628
@@ -149,6 +153,22 @@ class TomeEventSubscriber implements EventSubscriberInterface {
 
     $xpath = new \DOMXPath($document);
     $changes = FALSE;
+
+    // --- USAGOV-2515: Replace spaces with '+' in image/media src and srcset attributes ---
+    // img[src], source[src], and any srcset attributes
+    $img_nodes = $xpath->query('//*[@src]');
+    foreach ($img_nodes as $node) {
+      if ($node instanceof \DOMElement) {
+        $src = $node->getAttribute('src');
+        if (strpos($src, ' ') !== FALSE || strpos($src, '%20') !== FALSE) {
+          $new_src = str_replace([' ', '%20'], '+', $src);
+          $node->setAttribute('src', $new_src);
+          $changes = TRUE;
+        }
+      }
+    }
+
+    // Existing logic: fix /es links
     $nodes = $xpath->query('//a[starts-with(@href,"/es")]');
 
     /** @var \DOMElement $node */
@@ -179,6 +199,12 @@ class TomeEventSubscriber implements EventSubscriberInterface {
     if ($changes) {
       // Render it as HTML5:
       $modifiedHtml = $html5->saveHTML($document);
+      // QuickFix for USAGOV-2312. We want to remove this meta-data.
+      $modifiedHtml = str_replace(
+        'xmlns:xlink="http://www.w3.org/1999/xlink"',
+        '',
+        $modifiedHtml
+      );
       $event->setHtml($modifiedHtml);
     }
   }
@@ -224,6 +250,7 @@ class TomeEventSubscriber implements EventSubscriberInterface {
 
     // Get the Spanish letters
     $view = Views::getView('federal_agencies');
+
     $view->setDisplay('attachment_2');
 
     $metadata['langcode'] = 'es';
@@ -233,6 +260,62 @@ class TomeEventSubscriber implements EventSubscriberInterface {
 
   }
 
+  /**
+   * Clear the cache for the blog listing. This isn't "collecting paths," but
+   * it is a thing that we want to get done once before we start processing
+   * the blog pages.
+   *
+   * @param CollectPathsEvent $event
+   * @return void
+   */
+  public function clearBlogViewCache(CollectPathsEvent $event): void {
+    $view = Views::getView('blog_menu');
+    $view->storage->invalidateCaches();
+  }
+
+  /**
+   * Add blog year and month archive paths to be exported.
+   *
+   * The blog view has optional contextual filters (year/month) which means
+   * Tome doesn't automatically discover the base /blog path. We explicitly
+   * add it here to ensure /blog is generated.
+
+   *
+   * Also, year and month archive pages (e.g. /blog/2018, /blog/2018/03) are served
+   * by the blog view with contextual filters, so Tome cannot reliably discover them
+   * automatically. We read the paths directly from the usagov_blog_menu
+   * menu link entities — which are only created for years/months that have
+   * published content — and register them explicitly.
+   */
+  public function addBlogPaths(CollectPathsEvent $event): void {
+    $metadata = ['language_processed' => TRUE, 'langcode' => 'en'];
+
+    // Add the base /blog path.
+    $event->addPath('/blog', $metadata);
+
+    $links = $this->entityTypeManager
+      ->getStorage('menu_link_content')
+      ->loadByProperties(['menu_name' => 'usagov_blog_menu', 'enabled' => 1]);
+
+    foreach ($links as $link) {
+      /** @var \Drupal\menu_link_content\Entity\MenuLinkContent $link */
+      $uri = $link->get('link')->uri ?? '';
+      // URIs are in the form "internal:/blog/YYYY" or "internal:/blog/YYYY/MM".
+      // Skip node links (individual blog posts) which Tome discovers normally.
+      if (!str_starts_with($uri, 'internal:/blog/')) {
+        continue;
+      }
+      $path = substr($uri, strlen('internal:'));
+      // Only register year (/blog/YYYY) and month (/blog/YYYY/MM) paths.
+      if (preg_match('#^/blog/\d{4}(/\d{2})?$#', $path)) {
+        $event->addPath($path, $metadata);
+      }
+    }
+  }
+
+  /**
+   * @return string[]
+   */
   private function getLetters(ViewExecutable $view): array {
     $view->execute();
     $letters = [];
@@ -255,6 +338,8 @@ class TomeEventSubscriber implements EventSubscriberInterface {
     $events[TomeStaticEvents::MODIFY_HTML][] = ['modifyHtml'];
     $events[TomeStaticEvents::COLLECT_PATHS][] = ['excludeDirectories'];
     $events[TomeStaticEvents::COLLECT_PATHS][] = ['addAgencyIndexes'];
+    $events[TomeStaticEvents::COLLECT_PATHS][] = ['clearBlogViewCache'];
+    $events[TomeStaticEvents::COLLECT_PATHS][] = ['addBlogPaths'];
     $events[TomeStaticEvents::PATH_PLACEHOLDER][] = ['excludeInvalidPaths'];
     return $events;
   }

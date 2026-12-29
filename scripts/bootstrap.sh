@@ -36,7 +36,7 @@ AWSRDS=$(echo $VCAP_SERVICES | jq -r '.["aws-rds"]')
 if [ "$AWSRDS" = "null" ]; then
   echo "WARNING: The aws-rds variable is not set in the VCAP_SERVICES which is only a problem if this is NOT the WWW instance."
 else
-  echo "NOTICE: This bootstrap.sh sees the aws-rds variable is indeed set in the VCAP_SERVICES so this application should be able to connect to RDS/MySQL."
+  echo "NOTICE: This bootstrap.sh sees the aws-rds variable is indeed set in the VCAP_SERVICES so this application should be able to connect to RDS/MariaDB."
   DB_NAME=$(echo $VCAP_SERVICES | jq -r '.["aws-rds"][] | .credentials.db_name')
   DB_USER=$(echo $VCAP_SERVICES | jq -r '.["aws-rds"][] | .credentials.username')
   DB_PW=$(echo $VCAP_SERVICES | jq -r '.["aws-rds"][] | .credentials.password')
@@ -114,6 +114,8 @@ export NEW_RELIC_APP_NAME=${NEW_RELIC_APP_NAME:-$(echo $SECRETS | jq -r '.NEW_RE
 export NEW_RELIC_API_KEY=${NEW_RELIC_API_KEY:-$(echo $SECRETS | jq -r '.NEW_RELIC_API_KEY')}
 export NEW_RELIC_LICENSE_KEY=${NEW_RELIC_LICENSE_KEY:-$(echo $SECRETS | jq -r '.NEW_RELIC_LICENSE_KEY')}
 
+export CRON_KEY=${CRON_KEY:-$(echo $SECRETS | jq -r '.CRON_KEY')}
+
 SP_KEY=$(echo $SECAUTHSECRETS | jq -r '.spkey')
 SP_CRT=$(echo $SECAUTHSECRETS | jq -r '.spcrt')
 
@@ -153,8 +155,9 @@ if [ -f "/etc/php83/conf.d/newrelic.ini" ]; then
         -e "s/;\?newrelic.enabled =.*/newrelic.enabled = false/" \
         /etc/php83/conf.d/newrelic.ini
   fi
-  if [ "NoProxy" = "${PROXYROUTE:NoProxy}" ]; then
-      # TODO: what to do here? PROXYROUTE should be set!
+
+  if [ "NoProxy" = "${PROXYROUTE:-NoProxy}" ]; then
+    # This is only expected to be the situation on local dev.
     sed -i \
       -e "s|;\?newrelic.daemon.ssl_ca_bundle =.*|newrelic.daemon.ssl_ca_bundle = \"/etc/ssl/certs/ca-certificates.crt\"|" \
       -e "s|;\?newrelic.daemon.ssl_ca_path =.*|newrelic.daemon.ssl_ca_path = \"/etc/ssl/certs/\"|" \
@@ -167,23 +170,6 @@ if [ -f "/etc/php83/conf.d/newrelic.ini" ]; then
       -e "s|;\?newrelic.daemon.ssl_ca_path =.*|newrelic.daemon.ssl_ca_path = \"/etc/ssl/certs/\"|" \
       -e "s|;\?newrelic.daemon.proxy =.*|newrelic.daemon.proxy = \"$PROXYROUTE\"|" \
       /etc/php83/conf.d/newrelic.ini
-  fi
-fi
-
-echo "Checking for .git file to identify local installation; \"fatal: not a git repository\" is expected elsewhere"
-git config --global --add safe.directory /var/www
-if [[ $(git rev-parse --is-inside-work-tree) ]]; then
-  # Find the php.ini file
-  PHP_INI=$(php -i | grep 'Loaded Configuration File' | awk '{print $NF}')
-
-  # Check if opcache is already disabled
-  if grep -q 'opcache\.enable\s*=\s*0' "$PHP_INI"; then
-    echo "OPCache is already disabled."
-  else
-    echo "Disabling OPCache..."
-    sed -i 's/^opcache\.enable\s*=.*/opcache.enable=0/' "$PHP_INI"
-    sed -i 's/^opcache\.enable_cli\s*=.*/opcache.enable_cli=0/' "$PHP_INI"
-    echo "OPCache disabled."
   fi
 fi
 
@@ -222,9 +208,10 @@ if [ "${CF_INSTANCE_INDEX:-''}" == "0" ] && [ -z "${SKIP_DRUPAL_BOOTSTRAP:-}" ];
 
     drush cr
     drush updatedb --no-cache-clear -y
+
     drush cim -y || drush cim -y
     drush cim -y
-    echo "Notice: If a TXNDATA error is seen above this line, we believe it is likley NewRelic having a connection-reset-by-peer issue. We dont believe this is causing drush-cim to crash."
+    echo "Notice: If a TXNDATA error is seen above this line, we believe it is likely NewRelic having a connection-reset-by-peer issue. We dont believe this is causing drush-cim to crash."
 
     drush php-eval "node_access_rebuild();" -y
 
@@ -232,6 +219,8 @@ if [ "${CF_INSTANCE_INDEX:-''}" == "0" ] && [ -z "${SKIP_DRUPAL_BOOTSTRAP:-}" ];
       drush state:set system.maintenance_mode 0 -y
     fi
     drush cr
+
+    drush user:block root
 
     echo "Bootstrap finished"
 else
@@ -241,13 +230,19 @@ fi
 echo "Updating SAMLAuth configuration for $SPACE:"
 /var/www/scripts/gsaauth/configset.sh $SPACE
 
-echo "Adding the USPS credentials..."
-if [[ ${USPS_USERID:-"unset"} != "unset" ]] &&
-   [[ ${USPS_PASSWORD:-"unset"} != "unset" ]]; then
-    echo "const USPS_USERID = '${USPS_USERID}';" > ./web/themes/custom/usagov/scripts/usps-credentials.js
-    echo "const USPS_PASSWORD = '${USPS_PASSWORD}';" >> ./web/themes/custom/usagov/scripts/usps-credentials.js
-    echo "USPS credentials added successfully!"
-else
-    echo "No credentials found in the env."
-    echo "const error = 'No credentials found in the env.'" > ./web/themes/custom/usagov/scripts/usps-credentials.js
-fi
+
+echo "Setting lightweight cron key"
+drush ev "\Drupal::state()->set(\"scheduler_lightweight_cron_access_key\", \"$CRON_KEY\");"
+
+# Set up automatic backup cron system
+echo "Setting up automatic backup cron system"
+/var/www/scripts/snapshot/setup-cron.sh setup all
+# SFTWR_AUDIT: emit software versions for monthly security audit log search
+OS_VERSION=$(grep PRETTY_NAME /etc/os-release 2>/dev/null | cut -d'"' -f2 || echo "unknown")
+NGINX_V=$(/usr/sbin/nginx -v 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || echo "unknown")
+PHP_V=$(php --version 2>/dev/null | head -1 | awk '{print $2}' || echo "unknown")
+DRUPAL_V=$(drush status --fields=drupal-version --format=json 2>/dev/null | jq -r '."drupal-version" // "unknown"' 2>/dev/null || echo "unknown")
+NODE_BUILD_V=$(cat /etc/build-metadata/node-build-version.txt 2>/dev/null || echo "unknown")
+MYSQL_CLIENT_V=$(mysql --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+-MariaDB|[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "unknown")
+DB_SERVER_V=$(mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" -p"$DB_PW" "$DB_NAME" --ssl-ca=/etc/ssl/certs/rds-combined-ca-us-gov-bundle.pem -e "SELECT VERSION();" -s --skip-column-names 2>/dev/null || echo "unknown")
+echo "SFTWR_AUDIT: app=${APP_NAME} space=${SPACE} os=\"${OS_VERSION}\" nginx=${NGINX_V} php=${PHP_V} drupal=${DRUPAL_V} node_build=${NODE_BUILD_V} mariadb_client=${MYSQL_CLIENT_V} mariadb_server=${DB_SERVER_V} aws_rds_mysql=${DB_SERVER_V}"

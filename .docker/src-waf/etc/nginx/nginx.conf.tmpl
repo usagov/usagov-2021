@@ -5,8 +5,26 @@ worker_processes auto;
 
 pid /var/run/nginx.pid;
 
-# Configure default error logger.
-error_log /var/log/nginx/error.log warn;
+# Configure default error logger. access_log directive is in server block for port :80.
+#
+# Must stay at "info", not "warn". ModSecurity-nginx emits every matched rule
+# message through its msc_set_log_cb callback at NGX_LOG_INFO
+# (ngx_http_modsecurity_log.c); only interventions -- i.e. actual blocks -- are
+# logged at NGX_LOG_ERR. Since CRS runs detection-only here, "warn" silently
+# discards every CRS detection and the WAF appears to find nothing.
+#
+# This is also the log line the logshipper's parse_modsecurity_keys.lua parses,
+# so keeping detections in the error log is what keeps New Relic attributes
+# (Modsecurity.id, Modsecurity.msg, ...) populated. Do not route detections to
+# a JSON audit log instead: that Lua filter is written for this bracketed
+# error-log format and produces malformed JSON from audit records.
+#
+# Main context stays at "warn". The internal server blocks (8881/8882/...) that
+# this WAF proxies to itself inherit it, which keeps their keepalive churn out
+# of the log -- measured on dev, "client ... closed keepalive connection" was
+# ~96% of all info-level output. "info" is raised only on the port :80 block in
+# conf.d/default.conf, which is the one running ModSecurity.
+error_log /dev/stderr warn;
 
 events {
     worker_connections 1024;
@@ -21,7 +39,7 @@ http {
 
   client_max_body_size 512m;
 
-  # As per USAGOV-1927 need to make sure the following vlaue is greather than the timeout-value in
+  # As per USAGOV-1927 need to make sure the following value is greather than the timeout-value in
   #     .docker/src-www/etc/nginx/nginx.conf
   #     and
   #     .docker/src-cms/etc/nginx/nginx.conf
@@ -37,6 +55,41 @@ http {
   set_real_ip_from 52.222.122.97/32;
   set_real_ip_from 52.222.123.172/32;
   real_ip_recursive on;
+
+  # access_log directive is in the primary server block (:80).
+  # No space between '{' and '"' at the start of the JSON.
+  # cf: https://github.com/cloud-gov/opensearch-boshrelease/blob/main/src/cf-logstash-filters/src/logstash-filters/snippets/app-logmessage-app.conf
+  log_format json_with_cf  '{'
+                              '"logType": "nginx-access", '
+
+                              # This is combined format, except that we use "$request_method $http_x_cf_forwarded_url $server_protocol"
+                              # in place of "$request". It's included for tools that use this format.
+                              # Both NR and OpenSearch promote it out of here and into the "message" field.
+                              ' "message": "$remote_addr - $remote_user [$time_local] '
+                                           '\\"$request_method $http_x_cf_forwarded_url $server_protocol\\" $status $body_bytes_sent '
+                                           '\\"$http_referer\\" \\"$http_user_agent\\"", '
+
+			       ' "remoteHost": "$remote_addr", '
+			       ' "user": "$remote_user", '
+			       ' "time_local": "$time_local", '
+			       ' "time_iso8601": "$time_iso8601", '
+			       ' "request": "$request", '
+			       ' "status": $status, '
+			       ' "size": $body_bytes_sent, '
+			       ' "referer": "$http_referer", '
+			       ' "userAgent": "$http_user_agent", '
+			       ' "actualHost": "$host", '
+			       ' "httpHost": "$http_host", '
+			       ' "request": "$request", '
+			       ' "requestTime": $request_time, '
+			       ' "requestMethod": "$request_method", '
+			       ' "requestUri": "$cf_request_uri", '
+			       ' "serverProtocol": "$server_protocol", '
+			       # Using "requested" instead of "forwarded" here so we can use the same
+			       # fields in upstream logs; should help us collate them.
+			       ' "requestedUrl": "$http_x_cf_forwarded_url", '
+			       ' "requestedHost": "$cf_forwarded_host"'
+                              '}';
 
   include /etc/nginx/conf.d/*.conf;
 }

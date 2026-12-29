@@ -12,7 +12,7 @@ dependencies:
 id: englishbannercode
 theme: usagov
 region: header_top
-weight: -18
+weight: -23
 provider: null
 plugin: 'block_content:d61595f0-7e1c-4081-9eef-cdc5ebbf822b'
 settings:
@@ -20,8 +20,6 @@ settings:
   label: 'English banner code'
   label_display: '0'
   provider: block_content
-  status: true
-  info: ''
   view_mode: full
 visibility:
   language:

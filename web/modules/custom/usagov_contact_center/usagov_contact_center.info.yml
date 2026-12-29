@@ -1,0 +1,8 @@
+name: 'USAGov Contact Center'
+type: module
+description: 'Site-wide switch (drush usagov:contact-center:on|off|status) that shows or hides USAGov Contact Center phone, chat and contact information.'
+core_version_requirement: ^10 || ^11
+package: USAgov
+dependencies:
+  - drupal:block
+  - drupal:node

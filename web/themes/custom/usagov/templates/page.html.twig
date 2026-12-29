@@ -143,6 +143,26 @@
 				</div>
 				{% endif %}
 
+				{# Blog header for blog_menu view or blog_post nodes. #}
+				{# id="skip-to-h1" lives here for blog pages:
+				   - blog_post nodes: page-title.html.twig renders the post title as <h2 id="skip-to-h2">,
+				     so this <h1> is the only skip-link target on those pages.
+				   - blog listing view: page-title.html.twig may also render an <h1 id="skip-to-h1">
+				     (when the view has a title); page-title.html.twig guards against that duplicate.
+				#}
+				{% if is_blog_view or content_type == 'blog_post' %}
+          {% if blog_intro_heading or blog_intro_body %}
+            <h1 class="text-red-50 blog-title" id="skip-to-h1">
+              <span>{{ blog_intro_heading ?: 'Our blog' }}</span>
+            </h1>
+            {% if blog_intro_body %}
+              <div class="blog-intro-content">
+                {{ blog_intro_body }}
+              </div>
+            {% endif %}
+          {% endif %}
+				{% endif %}
+
 				<div class="">
 					{{ page.highlighted }}
 				</div>
@@ -175,14 +195,20 @@
 
                 {% if node.changed.value %}
                   <p id="last-updated">{{ lang == 'en' ? 'LAST UPDATED: ' : 'ÚLTIMA ACTUALIZACIÓN: '}}
-                    {% set date = node.changed.value %}
+                    {% if (not (node.fields.field_public_modified.value is empty)) %}
+                      {# The dates template below subtracts 5 hours #}
+                      {% set date = node.fields.field_public_modified.value|date_modify("+12 hour") %}
+                    {% else %}
+                      {% set date = node.changed.value %}
+                    {% endif %}
                     {% include '@usagov/dates.html.twig' %}
                   </p>
                 {% endif %}
               {% endif %}
 
               {% include '@usagov/sharethispage.html.twig' %}
-              {% include '@usagov/haveaquestion.html.twig' %}
+              {{ page.question_box }}
+
               <div id="pagesurvey-qual-container"></div>
             </div>
           {% endblock %}

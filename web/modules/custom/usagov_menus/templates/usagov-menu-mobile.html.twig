@@ -4,13 +4,13 @@
   {% if node.langcode.langcode == "es" %}
     {% set active_trail = [
       {
-        title: "Acerca de EE. UU. y directorios del Gobierno",
+        title: dirRecordBreadLevel1Es,
         url: "/es/acerca-de-estados-unidos",
         in_active_trail: true,
         active: false
       },
       {
-        title: "Agencias federales",
+        title: dirRecordBreadLevel2AgencyEs,
         url: "/es/indice-agencias",
         in_active_trail: true,
         active: false
@@ -19,13 +19,13 @@
   {% else %}
     {% set active_trail = [
       {
-        title: "About the U.S. and its government",
+        title: dirRecordBreadLevel1En,
         url: "/about-the-us",
         in_active_trail: true,
         active: false
       },
       {
-        title: "A-Z index of U.S. government departments and agencies",
+        title: dirRecordBreadLevel2AgencyEn,
         url: "/agency-index",
         in_active_trail: true,
         active: false
@@ -38,13 +38,13 @@
   {% if node.langcode.langcode == "es" %}
     {% set active_trail = [
       {
-        title: "Acerca de EE. UU. y directorios del Gobierno",
+        title: dirRecordBreadLevel1Es,
         url: "/es/acerca-de-estados-unidos",
         in_active_trail: true,
         active: false
       },
       {
-        title: "Gobiernos estatales",
+        title: dirRecordBreadLevel2StateEs,
         url: "/es/gobiernos-estatales",
         in_active_trail: true,
         active: false
@@ -53,13 +53,13 @@
   {% else %}
     {% set active_trail = [
       {
-        title: "About the U.S. and its government",
+        title: dirRecordBreadLevel1En,
         url: "/about-the-us",
         in_active_trail: true,
         active: false
       },
       {
-        title: "State governments",
+        title: dirRecordBreadLevel2StateEn,
         url: "/state-governments",
         in_active_trail: true,
         active: false
@@ -70,7 +70,7 @@
 
 
 {# Build the mobile menu #}
-<nav aria-label="{{ node.langcode.langcode == 'es' ?  "Navegación primaria" : "Primary navigation" }}" class="usa-nav usagov-mobile-menu">
+<nav aria-label="{{ node.langcode.langcode == 'es' ? "Navegación primaria móvil" : "Mobile primary navigation" }}" class="usa-nav usagov-mobile-menu">
   <div class="usa-nav__inner">
     <div class="usagov-mobile-menu-top">
       <div class="usagov-mobile-menu-controls">
@@ -108,12 +108,19 @@
           {% set label_string = translations.search %}
           {% set alt_string = translations.search %}
         {% endembed %}
-        <span class="usa-nav__secondary-links">
-          <span id="top-phone-mobile-menu" class="usa-nav__secondary-item">
-            <a href="{{ translations.phone_URL }}" class="">1-844-USAGOV1</a>
-          </span>
-        </span>
+        {# USAGOV-2997: only holds the phone link; skip it when contact center info is off. #}
+        {% if contact_center_enabled ?? true %}
+        <div class="usa-nav__secondary-links">
+          {{ drupal_region('top_nav_mobile') }}
+        </div>
+        {% endif %}
       </div>
+
+      {# Blog instruction text for mobile - only show on blog pages #}
+      {% set content_type = "" %}
+      {% if node.type.0 != null %}
+        {% set content_type = node.type.0.target_id %}
+      {% endif %}
     </div>
 
     {% block mobile_nav %}
@@ -153,7 +160,15 @@
             {% endif %}
 
             {# Show the first item and up to 3 items at the end of the active trail #}
-            {% if loop.index == 1 or loop.index + 3 > active_trail|length %}
+            {# For blog menu, detect by checking if first item has /blog URL and show ALL items #}
+            {% set is_blog_menu = active_trail[0].url is defined and '/blog' in active_trail[0].url|render|striptags %}
+            {% if is_blog_menu %}
+              {% set show_this_item = true %}
+            {% else %}
+              {% set show_this_item = (loop.index == 1 or loop.index + 3 > active_trail|length) %}
+            {% endif %}
+
+            {% if show_this_item %}
               {% if found_active_item and not active_item_has_children and loop.index == active_trail|length %}
                 {# The current page has no children, so we should show its siblings instead #}
                 <li class="navigation__item">
@@ -165,24 +180,57 @@
                       {% else %}
                         {% set class = " sibling" %}
                       {% endif %}
-                      <li class="navigation__item{{class}}">
+                      <li class="navigation__item{{ class }}">
                         <a href="{{ child.active ? "#" : child.url }}">{{ child.title }}</a>
                       </li>
                     {% endfor %}
                   </ul>
                 </li>
               {% else %}
-                <li class="navigation__item{{class}}">
+                <li class="navigation__item{{ class }}">
                   <a href="{{ menu_item.active ? "#" : menu_item.url }}">{{ menu_item.title }}</a>
-                  {# Show any children of the active item #}
-                  {% if menu_item.active and menu_item.below is not empty %}
-                    <ul class="navigation__items children">
-                      {% for child in menu_item.below %}
-                        <li class="navigation__item child">
-                          <a href="{{ child.url }}">{{ child.title }}</a>
-                        </li>
-                      {% endfor %}
-                    </ul>
+                  {# Show children - for blog menu, show ALL children even if not active #}
+                  {% if menu_item.below is not empty %}
+                    {% if is_blog_menu %}
+                      {# Blog menu - year items expand inline to show months without a page reload #}
+                      <ul class="navigation__items children">
+                        {% for child in menu_item.below %}
+                          {# Year items - months are nested and hidden until the year is expanded #}
+                          {% set year_expanded = child.in_active_trail or child.active %}
+                          <li class="navigation__item child blog-year{% if child.active %} active{% endif %}">
+                            <a href="{{ child.url }}" data-blog-year-link aria-expanded="{{ year_expanded ? 'true' : 'false' }}" style="padding-left: 1rem;">{{ child.title }}</a>
+                            {% if child.below is not empty %}
+                              <ul class="navigation__items children blog-months-list"{% if not year_expanded %} hidden{% endif %}>
+                                {% for grandchild in child.below %}
+                                  {# Month items - clicking navigates to the month archive page #}
+                                  <li class="navigation__item child blog-month{% if grandchild.active %} active{% endif %}">
+                                    <a href="{{ grandchild.url }}" style="padding-left: 2rem;">{{ grandchild.title }}</a>
+                                  </li>
+                                  {# Show posts if this month is active #}
+                                  {% if grandchild.in_active_trail and grandchild.below is not empty %}
+                                    {% for post in grandchild.below %}
+                                      {# Post items - add active class if this is the active post #}
+                                      <li class="navigation__item child blog-post{% if post.active %} active{% endif %}">
+                                        <a href="{{ post.active ? '#' : post.url }}" style="padding-left: 3rem;">{{ post.title }}</a>
+                                      </li>
+                                    {% endfor %}
+                                  {% endif %}
+                                {% endfor %}
+                              </ul>
+                            {% endif %}
+                          </li>
+                        {% endfor %}
+                      </ul>
+                    {% elseif menu_item.active %}
+                      {# Non-blog menu - only show children if active #}
+                      <ul class="navigation__items children">
+                        {% for child in menu_item.below %}
+                          <li class="navigation__item child">
+                            <a href="{{ child.url }}">{{ child.title }}</a>
+                          </li>
+                        {% endfor %}
+                      </ul>
+                    {% endif %}
                   {% endif %}
 
                   {# Show the current page if this is the last iteration but the active item was never found #}
@@ -196,7 +244,7 @@
                         {% endfor %}
                       {% endif %}
                       <li class="navigation__item active">
-                        <a href="#">{{node.title.value}}</a>
+                        <a href="#">{{ node.title.value }}</a>
                       </li>
                     </ul>
                   {% endif %}

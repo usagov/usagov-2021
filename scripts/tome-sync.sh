@@ -39,7 +39,7 @@ fi
 APP_SPACE=$(echo "$VCAP_APPLICATION" | jq -r '.space_name')
 APP_SPACE=${APP_SPACE:-local}
 
-# endpoint and ssl specifications only necessary on local for minio support
+# endpoint and ssl specifications only necessary for the local S3 service (SeaweedFS)
 S3_EXTRA_PARAMS=""
 if [ "${APP_SPACE}" = "local" ]; then
   S3_EXTRA_PARAMS="--endpoint-url https://$AWS_ENDPOINT --no-verify-ssl"
@@ -65,9 +65,18 @@ touch $TOMELOG
 # Tome is failing to pull in these assets so we will pull them in ourself
 echo "Add in any extra or missing files ... "
 aws s3 cp --recursive s3://$BUCKET_NAME/cms/public/ $RENDER_DIR/s3/files/ --exclude "php/*" --exclude "*.gz" $S3_EXTRA_PARAMS 2>&1 | tee -a $TOMELOG
+
 cp -rfp /var/www/web/themes/custom/usagov/fonts  $RENDER_DIR/themes/custom/usagov 2>&1 | tee -a $TOMELOG
 cp -rfp /var/www/web/themes/custom/usagov/images $RENDER_DIR/themes/custom/usagov 2>&1 | tee -a $TOMELOG
 cp -rfp /var/www/web/themes/custom/usagov/assets $RENDER_DIR/themes/custom/usagov 2>&1 | tee -a $TOMELOG
+
+# --- USAGOV-2515: Copy Drupal image styles to static output ---
+if [ -d /var/www/web/sites/default/files/styles ]; then
+  echo "Copying Drupal image styles to static output ..."
+  mkdir -p "$RENDER_DIR/s3/files/"
+  cp -rfp /var/www/web/sites/default/files/styles "$RENDER_DIR/s3/files/styles" 2>&1 | tee -a $TOMELOG
+fi
+
 
 # Copy "webroot" assets (files like robots.txt and site.xml)
 cp -rfp /var/www/webroot/* $RENDER_DIR/ 2>&1 | tee -a $TOMELOG
@@ -101,8 +110,10 @@ prod)
 esac
 
 # replacing inaccurate hostnames
+# Note that we explicitly do not replace hostnames in .js files, so we can include conditionals based
+# on the host; see themes/custom/usagov/scripts/ceoResults.js
 echo "Replacing references to CMS hostname ... "
-find $RENDER_DIR -type f \( -name "*.css" -o -name "*.js" -o -name "*.html" -o -name "*.xml" \) -exec sed -i 's|cms\(\-[^\.]*\)\?\.usa\.gov|'"$WWW_HOST"'|ig' {} \;
+find $RENDER_DIR -type f \( -name "*.css" -o -name "*.html" -o -name "*.xml" \) -exec sed -i 's|cms\(\-[^\.]*\)\?\.usa\.gov|'"$WWW_HOST"'|ig' {} \;
 
 # Modification of the sitemap
 SITEMAP_FILE="$RENDER_DIR/sitemap.xml"
@@ -146,17 +157,31 @@ do
 done
 
 
+################################################################################
+# USAGOV-2515: Sync static images referenced in HTML from S3FS/public:// to static output
+# and rewrite HTML references to use static file paths. This is done via Drush command.
+################################################################################
+echo "Running Drush static image sync (usagov:ssg-sync-images) ..." | tee -a $TOMELOG
+if drush usagov:ssg-sync-images --html_dir="$RENDER_DIR" --output_files_dir="$RENDER_DIR/files" 2>&1 | tee -a $TOMELOG; then
+  echo "Drush static image sync completed successfully." | tee -a $TOMELOG
+else
+  echo "ERROR: Drush static image sync failed!" | tee -a $TOMELOG
+  exit 1
+fi
+
 # lower case all filenames in the copied dir before uploading
 LCF=0
 echo "Lower-casing files:"
 old_IFS="$IFS"
 IFS=$'\n'
-for f in `find $RENDER_DIR/*`; do
+# Process paths in reverse depth order (deepest first) to avoid "No such file or directory" errors
+# when parent directories are renamed before their children
+for f in `find $RENDER_DIR/* -depth`; do
   ff=$(echo $f | tr '[A-Z]' '[a-z]');
   if [ "$f" != "$ff" ]; then
     # VERBOSE MODE
     # mv -v "$f" "$fff"
-    mv -v "$f" "$ff" > /dev/null
+    mv -v "$f" "$ff" > /dev/null 2>&1
     LCF=$((LCF+1))
   fi
 done
@@ -215,10 +240,19 @@ fi
 ANALYTICS_DIR=/var/www/website-analytics
 echo "Copying $ANALYTICS_DIR to $RENDER_DIR" | tee -a $TOMELOG
 cp -rfp "$ANALYTICS_DIR" "$RENDER_DIR"
+export ANALYTICS_BUCKET=$(echo "$VCAP_SERVICES" | jq -r '.["s3"][]? | select(.name == "s3forAnalyticsReporter") | .credentials.bucket')
+echo "ANALYTICS_BUCKET is: $ANALYTICS_BUCKET"
+echo "Making the website-analytics pages use: $ANALYTICS_BUCKET"
+find "$RENDER_DIR/website-analytics" -type f -exec sed -i "s|{{analytics_bucket}}|$ANALYTICS_BUCKET|g" {} +
+# Dev Note: Un-comment the next line if you want to confirm the files within the Docker container locally before the sync
+# sleep 500
 
 mkdir -p $RENDER_DIR/ppr
 cp -fp "/var/www/web/modules/custom/usagov_ssg_postprocessing/files/published-pages.csv" "$RENDER_DIR/ppr/published-pages.csv"
 
+###############################################################################
+## The *HOME_HTML* tests looked for problems we have since solved. They remain
+## in case such problems recur.
 EN_HOME_HTML_FILE=/var/www/html/index.html
 ES_HOME_HTML_FILE=/var/www/html/es/index.html
 EN_HOME_HTML_BAD=0
@@ -289,9 +323,200 @@ if [ "$ES_HOME_HTML_BAD" == "1" ]; then
   TOME_PUSH_NEW_CONTENT=0
 fi
 
+#
+# End of *HOME_HTML* checks
+##############################################################
+
+
+
+##############################################################
+# Benefit category search data files
+#
+# Tome skips a path without logging anything when its request fails, and the
+# "aws s3 sync --delete" below then removes the published copy, which breaks
+# the benefit category search. Don't publish a build without these files; the
+# retry semaphore makes the next run rebuild them (Tome rebuilds any path whose
+# file is missing, even if its cache entry is still valid).
+
+BENEFITS_SEARCH_BAD=0
+for BENEFITS_SEARCH_FILE in en/pages.json en/life-events.json es/pages.json es/life-events.json; do
+  if [ ! -s "$RENDER_DIR/_data/benefits-search/$BENEFITS_SEARCH_FILE" ]; then
+    echo "WARNING: *** _data/benefits-search/$BENEFITS_SEARCH_FILE is missing or empty ***" | tee -a $TOMELOG
+    # Delete an empty file so the next run rebuilds it.
+    rm -f "/var/www/html/_data/benefits-search/$BENEFITS_SEARCH_FILE"
+    BENEFITS_SEARCH_BAD=1
+  fi
+done
+
+if [ "$BENEFITS_SEARCH_BAD" = "1" ]; then
+  touch $RETRY_SEMAPHORE_FILE
+  TOME_PUSH_NEW_CONTENT=0
+fi
+
+#
+# End of benefit category search checks
+##############################################################
+
+
+
+##############################################################
+# Missing blog pages; Jira USAGOV-2667
+#
+
+BLOG_DIR=/var/www/html/blog
+BLOG_TOP_INDEX_MISSING=
+BLOG_INDEX_MISSING=""
+BLOG_PROBLEM=0
+
+# /blog/index.html should exist
+if [ -e "${BLOG_DIR}/index.html" ]; then
+    # that's good!
+    BLOG_TOP_INDEX_MISSING=
+else
+    BLOG_TOP_INDEX_MISSING="${BLOG_DIR}"
+    BLOG_PROBLEM=1
+fi
+
+# every blog/year and blog/year/month directory should have an index.html
+yr_mo_idx_missing=""
+
+# Years
+yr_mo_idx_partial="`find ${BLOG_DIR} -path '*/[0-9][0-9][0-9][0-9]' -exec test ! -e '{}/index.html' ';' -print`"
+
+if [ "${yr_mo_idx_partial}" ]; then
+    yr_mo_idx_missing="${yr_mo_idx_missing} ${yr_mo_idx_partial}"
+    BLOG_PROBLEM=1
+fi
+
+
+# Months
+yr_mo_idx_partial="`find ${BLOG_DIR} -path '*/[0-9][0-9][0-9][0-9]/[0-9][0-9]' -exec test ! -e '{}/index.html' ';' -print`"
+
+if [ "${yr_mo_idx_partial}" ]; then
+    yr_mo_idx_missing="${yr_mo_idx_missing} ${yr_mo_idx_partial}"
+    BLOG_PROBLEM=1
+fi
+
+# Every */pages/\d+ directory should have an index.html.
+page_idx_missing=""
+
+# one-digit directories
+page_idx_partial="`find ${BLOG_DIR} -path '*/page/[0-9]' -empty | sed 's/\n/, /g'`"
+
+if [ "${page_idx_partial}" ]; then
+    page_idx_missing="${page_idx_missing} ${page_idx_partial}"
+    BLOG_PROBLEM=1
+fi
+
+# two-digit directories
+page_idx_partial="`find ${BLOG_DIR} -path '*/page/[0-9][0-9]' -empty | sed 's/\n/, /g'`"
+
+if [ "${page_idx_partial}" ]; then
+    page_idx_missing="${page_idx_missing} ${page_idx_partial}"
+    BLOG_PROBLEM=1
+fi
+
+if [ "${BLOG_TOP_INDEX_MISSING}" ]; then
+    BLOG_INDEX_MISSING="${BLOG_INDEX_MISSING}${BLOG_TOP_INDEX_MISSING} "
+    BLOG_PROBLEM=1
+fi
+
+if [ "${page_idx_missing}" ]; then
+    BLOG_INDEX_MISSING="${BLOG_INDEX_MISSING}$(echo ${page_idx_missing} ) "
+    BLOG_PROBLEM=1
+fi
+
+if [ "${yr_mo_idx_missing}" ]; then
+    BLOG_INDEX_MISSING="${BLOG_INDEX_MISSING}$(echo ${yr_mo_idx_missing} ) "
+    BLOG_PROBLEM=1
+fi
+
+# If any "missing index" paths were found, log the error.
+# Don't prevent publishing, because there are cases where a directory might contain,
+# for example, redirects but no index.html file. USAGOV-2693
+if [ "${BLOG_PROBLEM}" -ne "0" ]; then
+    echo "WARNING: *** BLOG index.html(s) missing: ${BLOG_INDEX_MISSING} ***" | tee -a $TOMELOG
+fi
+
+#
+# End of blog page checks (USAGOV-2667)
+##############################################################
+
+
+
 if [ "$TOME_PUSH_NEW_CONTENT" == "1" ]; then
   echo "Pushing Content to S3: $RENDER_DIR -> $BUCKET_NAME/web/" | tee -a $TOMELOG
   aws s3 sync $RENDER_DIR s3://$BUCKET_NAME/web/ --only-show-errors --delete --acl public-read $S3_EXTRA_PARAMS 2>&1 | tee -a $TOMELOG
+
+  # Check if the sync command was successful
+  if [ $? -eq 0 ]; then
+      echo "Sync operation completed successfully." | tee -a "$TOMELOG"
+
+      # get a count of current AWS files, total and by extension
+      echo "S3 dir storage files : count total" | tee -a $TOMELOG
+      S3_COUNT=$(aws s3 ls --recursive s3://$BUCKET_NAME/web/ $S3_EXTRA_PARAMS 2>&1 | uniq | grep "^\d\{4\}\-" | grep -v "\bfiles/styles\/" | wc -l)
+      echo "     $S3_COUNT" | tee -a $TOMELOG
+
+      # get a count of tome generated files, total and by extension
+      echo "Tome generated files : count total" | tee -a $TOMELOG
+      TOME_COUNT=$(find $RENDER_DIR -type f 2>&1 | uniq | grep -v "\bfiles/styles\/" | wc -l)
+      echo "      $TOME_COUNT" | tee -a $TOMELOG
+
+      # Run automatic backups using manager.sh
+      BACKUP_MANAGER="$SCRIPT_PATH/snapshot/manager.sh"
+
+      if [ -f "$BACKUP_MANAGER" ]; then
+          echo "Starting automatic backups..." | tee -a $TOMELOG
+
+          # Create static and public backups using manager.sh backup command
+          # The manager.sh script will handle all the logic, config loading, and smart detection
+          # Run from /var/www to ensure manager.sh can find its dependencies
+          # Use --throttle to skip backups if one was created recently (configurable via BACKUP_THROTTLE_HOURS)
+          if (cd /var/www && $BACKUP_MANAGER backup static,public --throttle) 2>&1 | tee -a $TOMELOG; then
+              echo "Automatic backup completed successfully." | tee -a $TOMELOG
+          else
+              echo "WARNING (backup): *** Backup process encountered issues. ***" | tee -a $TOMELOG
+          fi
+
+          # Run cleanup using manager.sh clean command
+          # Clean static/public backups older than BACKUP_RETENTION_DAYS (default: 180 days, system requirement)
+          # Use --non-interactive flag to skip confirmation prompts in automated context
+          CLEANUP_DAYS=180
+          if [ -n "$BACKUP_RETENTION_DAYS" ] && [ "$BACKUP_RETENTION_DAYS" -ge 180 ]; then
+              CLEANUP_DAYS=$BACKUP_RETENTION_DAYS
+          elif [ -n "$BACKUP_RETENTION_DAYS" ] && [ "$BACKUP_RETENTION_DAYS" -lt 180 ]; then
+              echo "WARNING (backup): *** BACKUP_RETENTION_DAYS ($BACKUP_RETENTION_DAYS) is less than minimum of 180 days. Using 180 days. ***" | tee -a $TOMELOG
+          fi
+          echo "Running automatic cleanup (retention: $CLEANUP_DAYS days for static/public)..." | tee -a $TOMELOG
+          if (cd /var/www && $BACKUP_MANAGER clean static,public $CLEANUP_DAYS --non-interactive) 2>&1 | tee -a $TOMELOG; then
+              echo "Cleanup completed." | tee -a $TOMELOG
+          else
+              echo "WARNING (backup): *** Cleanup encountered issues. ***" | tee -a $TOMELOG
+          fi
+      else
+          echo "WARNING (backup): *** Backup system not found at $BACKUP_MANAGER - skipping backups ***" | tee -a $TOMELOG
+      fi
+
+      # calculate the diff between s3 and tome
+      DIFF_S3_TOME=$(echo "scale=2; $S3_COUNT - $TOME_COUNT" | bc)
+      DIFF_S3_TOME=${DIFF_S3_TOME#-}
+      DIFF_S3_TOME_PCT=$(echo "scale=2; $DIFF_S3_TOME / $S3_COUNT" | bc)
+      DIFF_S3_TOME_PCT=${DIFF_S3_TOME_PCT#-}
+      DIFF_S3_TOME_IS_BAD=$(echo "scale=2; $DIFF_S3_TOME_PCT > $TOME_MAX_CHANGE_ALLOWED" | bc)
+      if [ "$DIFF_S3_TOME_IS_BAD" == "1" ]; then
+        echo "Warning: Mismatch detected! S3 has $S3_COUNT files, but local directory has $TOME_COUNT files." | tee -a "$TOMELOG"
+        aws s3 ls --recursive s3://$BUCKET_NAME/web/ $S3_EXTRA_PARAMS 2>&1 | uniq | grep "^\d\{4\}\-" | grep -v "\bweb\/s3\/files\/" > /var/www/web/modules/custom/usagov_ssg_postprocessing/files/s3-files.txt
+        find $RENDER_DIR -type f 2>&1 | uniq > /var/www/web/modules/custom/usagov_ssg_postprocessing/files/tome-files.txt
+        php -f $SCRIPT_PATH/tome-sync-comparison.php
+      else
+        echo "Success: The number of files in S3 matches (close enough) to the local count." | tee -a "$TOMELOG"
+      fi
+
+  else
+      echo "Error: Sync operation failed." | tee -a "$TOMELOG"
+  fi
+
+
   $SCRIPT_PATH/tome-status-indicator-update.sh "$TR_START_TIME" "Static Site Generation and Sync Completed Successfully"
 else
   echo "Not pushing content to S3."
@@ -313,6 +538,21 @@ if [ -f "$TOMELOG" ]; then
   echo "Saving logs of this run to S3: $TOMELOG -> $BUCKET_NAME/tome-log/$TOMELOGFILE" | tee -a $TOMELOG
   echo "SYNC FINISHED" | tee -a $TOMELOG
   aws s3 cp $TOMELOG s3://$BUCKET_NAME/tome-log/$TOMELOGFILE $S3_EXTRA_PARAMS 2>&1 | tee -a $TOMELOG
+
+  # Check if the AWS S3 copy command was successful
+  if [ $? -eq 0 ]; then
+      echo "s3-cp command successfully ran to copy log to S3." | tee -a "$TOMELOG"
+
+      # Verify the file exists in S3
+      aws s3 ls "s3://$BUCKET_NAME/tome-log/$TOMELOGFILE" > /dev/null 2>&1
+      if [ $? -eq 0 ]; then
+          echo "Confirmed: File exists in S3." | tee -a "$TOMELOG"
+      else
+          echo "Error: File not found in S3 after upload." | tee -a "$TOMELOG"
+      fi
+  else
+      echo "Error: File upload failed." | tee -a "$TOMELOG"
+  fi
 else
   echo "No logs of this run to S3 available"
   echo "SYNC FINISHED"

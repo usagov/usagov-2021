@@ -1,0 +1,102 @@
+/**
+ * These tests check whether these elements are present in the HTML for appropriate
+ * pages:
+ *   - Contact Center phone number in header, mobile header, and footer
+ *   - "Have a question" box
+ * We use javascript to hide these elements on a portion of pages, and when the contact
+ * center is closed, so we're not testing for visibility here, just presence in the HTML.
+ */
+
+// USAGOV-2946: Spanish pages now redirect to English; /es paths removed.
+
+// A sampling of paths for pages that SHOULD HAVE the phone number and "have a question" box'
+// This is the typical case, so we want this list to include every variation we can think of
+// that should match, but not an exhaustive list.
+const paths_with_all_contact_info = [
+  // Ordinary "leaf" pages
+  "/branches-of-government",
+  "/naturalization",
+  // Also "leaf" pages, but special in our navigation:
+  "/privacy-security",
+  "/accessibility-policy",
+];
+
+// A sampling of paths for pages that SHOULD NOT HAVE the phone number and "have a question" box
+// This includes samples of pages by rule, and every path that's explicitly configured in the
+// Block Visibility Group rules in Drupal.
+const paths_without_contact_info = [
+    // Pages excluded by path: chat and phone
+    "/chat",
+    "/phone",
+    // Pages excluded by path: agency index views
+    "/agency-index",
+    // Pages excluded by path: tax related
+    "/check-tax-status",
+    "/contact-irs",
+    "/tax-refund-direct-deposit",
+    "/tax-refund-offset",
+    "/tax-refunds",
+    "/unclaimed-tax-refunds",
+    // Federal directory records (agency pages)
+    "/agencies/u-s-air-force",
+    // State pages, 50-stage pages
+    "/states/alaska",
+    "/state-governments",
+    "/state-governor",
+    // "Scam wizard" pages (rule is actually "exclude taxonomy terms")
+    "/where-report-scams",
+    "/where-report-scams/where-did-scam-take-place",
+    // Benefits Category search pages
+    "/benefit-finder",
+];
+
+// Paths for pages that SHOULD HAVE the phone number but NOT the "have a question" box.
+const paths_phone_only = [
+  // Home pages
+  "/",
+  // Navigation cards pages
+  "/about-the-us",
+  // Navigation pages
+  "/food-help",
+];
+
+// All of these tests use "exist" instead of "be.visible" because we use javascript to hide them
+// when the contact center is closed, and on a percentage of views when it is open.
+describe('Contact Center phone number is present in header/footer, and Have a Question box is on pages (but may be hidden by CSS)', () => {
+  paths_with_all_contact_info.forEach((path, idx) => {
+
+    it(`${path} has all Contact Center elements`, () => {
+      cy.visit(path);
+      cy.get("#top-phone-mobile-menu").should("exist");
+      cy.get("#top-phone").should("exist");
+      cy.get("#footer-phone").should("exist");
+      cy.get("#question-box").should("exist");
+    });
+  });
+});
+
+describe('Contact Center phone number is in header; Have a Question box is not present', () => {
+  paths_phone_only.forEach((path, idx) => {
+
+    it(`${path} has phone number in header/footer, and does NOT have Have a Question box`, () => {
+      cy.visit(path);
+      cy.get("#top-phone-mobile-menu").should("exist");
+      cy.get("#top-phone").should("exist");
+      cy.get("#footer-phone").should("exist");
+      cy.get("#question-box").should("not.exist");
+    });
+  });
+});
+
+describe('Neither phone number in header nor Have a Question box is present', () => {
+  paths_without_contact_info.forEach((path, idx) => {
+
+    it(`${path} does NOT have phone number in header/footer, and does NOT have Have a Question box`, () => {
+      cy.visit(path);
+      cy.get("#top-phone-mobile-menu").should("not.exist");
+      cy.get("#top-phone").should("not.exist");
+      cy.get("#footer-phone").should("not.exist");
+      cy.get("#question-box").should("not.exist");
+    });
+  });
+});

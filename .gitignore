@@ -3,12 +3,14 @@
 # earlier versions of Drupal are tracked in `community/PHP/`
 
 /s3/*
-!/s3/.keep
 /storage
 /.aws
 /*.crt
 /*.key
+
 /.idea
+.venv
+**/.venv
 
 *.sql
 *.gz
@@ -49,6 +51,9 @@
 /web/sites/default/*.zip
 /web/sites/default/*.tar
 /web/sites/default/*.tgz
+/web/modules/custom/usagov_ssg_postprocessing/files/published-pages.csv
+/web/modules/custom/usagov_ssg_postprocessing/files/s3-files.txt
+/web/modules/custom/usagov_ssg_postprocessing/files/tome-files.txt
 
 # Ignore configuration files that may contain sensitive information
 /web/sites/*.php
@@ -75,6 +80,8 @@
 
 /content/*
 /files/*
+
+#This keeps the directory ignored but allows Git to track only HTML files, which makes git diff work.
 /html/*
 
 env.local
@@ -113,6 +120,11 @@ web/themes/custom/usagov/img
 # # Ignore published-pages.csv file
 web/modules/custom/usagov_ssg_postprocessing/files/published-pages.csv
 
+# Benefit Finder source - Ignore build artifacts and dependencies
+
+# Ignore report.csv which is created by the USAGOV-2180 script
+report.csv
+
 .vscode
 .vscode/settings.json
 workspace.code-workspace
@@ -120,6 +132,9 @@ workspace.code-workspace
 manifest-egress-vars.yml
 .docker/src-egress/caddy
 .docker/src-reporter/local_proxy/caddy
+
+# api-proxy-cache will be created/populated if you run the api-proxy app locally:
+.buildpack/api-proxy/app/api-proxy-cache
 
 bin/deploy/logs/*.log
 bin/cloudgov/test/nr/logs/*
@@ -131,6 +146,14 @@ bin/cloudgov/test/nr/php/manifest-vars.yml
 .docker/src-waf/etc/nginx/nginx.conf
 .docker/src-waf/etc/nginx/snippets/ip-restrict-cms.conf
 .docker/src-waf/etc/nginx/snippets/ip-restrict-www.conf
+.docker/src-waf/etc/nginx/snippets/upstream-allowlist.conf
 
 .docker/src-reporter/analytics.pem
 reporter-vcapsecrets.json
+
+# a11y audit outputs
+bin/a11y/json/
+bin/a11y/reports/
+
+# Cloud.gov audit outputs
+bin/cloudgov/audit/outputs/

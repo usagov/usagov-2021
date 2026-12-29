@@ -20,7 +20,6 @@ dependencies:
     - field.field.node.basic_page.field_css_icon
     - field.field.node.basic_page.field_custom_twig_content
     - field.field.node.basic_page.field_exclude_from_contact_cente
-    - field.field.node.basic_page.field_faq_page
     - field.field.node.basic_page.field_footer_html
     - field.field.node.basic_page.field_for_contact_center_only
     - field.field.node.basic_page.field_header_html
@@ -38,6 +37,7 @@ dependencies:
     - field.field.node.basic_page.field_navigation_banner_image
     - field.field.node.basic_page.field_page_intro
     - field.field.node.basic_page.field_page_type
+    - field.field.node.basic_page.field_public_modified
     - field.field.node.basic_page.field_short_description
     - node.type.basic_page
   module:
@@ -82,7 +82,6 @@ hidden:
   field_css_icon: true
   field_custom_twig_content: true
   field_exclude_from_contact_cente: true
-  field_faq_page: true
   field_footer_html: true
   field_for_contact_center_only: true
   field_header_html: true
@@ -100,5 +99,6 @@ hidden:
   field_navigation_banner_image: true
   field_page_intro: true
   field_page_type: true
+  field_public_modified: true
   field_short_description: true
   langcode: true

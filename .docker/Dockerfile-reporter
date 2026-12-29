@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:24-alpine
 USER root
 
 COPY .docker/src-reporter .
@@ -11,11 +11,11 @@ RUN apk upgrade --update \
        gettext \
        ca-certificates
 
-RUN chmod +x /createreport.sh \
-    && npm install -g analytics-reporter
+RUN chmod +x /createreport.sh
 
 WORKDIR /analytics-reporter
-RUN npm install minimist
-RUN npm install
+# npm ci installs exactly what package-lock.json pins, so the image is
+# reproducible and Dependabot's lockfile updates actually take effect.
+RUN npm ci
 WORKDIR /
 CMD ["./createreport.sh"]

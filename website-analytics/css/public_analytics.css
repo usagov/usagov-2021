@@ -277,15 +277,15 @@ header img {
   width: 140px;
   padding: 20px;
 }
+.header-logo a:focus {
+  outline: 3px solid #005ea2;
+  outline-offset: 4px;
+}
 
 .header-right {
   display: flex;
   flex-wrap: wrap;
   padding: 0 20px;
-}
-
-.header-dropdown {
-  flex: 0 0 100%;
 }
 
 .header-links {
@@ -294,25 +294,19 @@ header img {
   padding-top: 5px;
 }
 
-/* Tablet - move the dropdown right (770-1024px) */
+/* Tablet - move the links right (770-1024px) */
 @media screen and (min-width: 770px) {
   .header-logo {
     flex-grow: 1;
   }
 }
 
-/* Desktop   - move the links in line */
+/* Desktop - move the links in line */
 @media screen and (min-width: 1024px) {
   .header-right {
     margin-right: 10px;
     gap: 1em;
-    flex-grow: 1;
     padding: 0;
-  }
-
-  .header-dropdown {
-    flex-grow: 1;
-    flex-basis: auto;
   }
 
   .header-links {
@@ -338,38 +332,12 @@ h1:visited {
   color: #112e51;
 }
 
-.agency-selector-wrap label {
-  position: absolute;
-  left: -999em;
-  width: 0;
-  margin: 0;
-}
-
-#agency-selector {
-  max-width: none;
-  font-weight: 600;
-  color: #112e51;
-  display: inline-block;
-  flex-grow: 1;
-}
-
-#agency-selector:focus {
-  box-shadow: none;
-  outline: 2px solid #0186a2;
-}
-
-@media screen and (max-width: 992px) {
-  #agency-selector {
-    font-size: 16px;
-  }
-}
-
-header #agency-selector {
-  background-image: url("../css/img/arrow-down.png");
-  background-image: url("../css/img/arrow-down.svg");
-  color: #fff;
-  background-color: #112e51;
-  border: 1px solid #fff;
+/*
+* Overrides USWDS arrow-both
+*/
+select {
+  background-image: url("../css/vendor/img/arrow-down.png");
+  background-image: url("../css/vendor/img/arrow-down.svg");
 }
 
 /*
@@ -505,6 +473,11 @@ section h3 {
   padding: 0 10px;
 }
 
+th,
+td {
+  font-weight: 300;
+}
+
 #devices p {
   font-size: 1.3rem;
 }
@@ -517,6 +490,10 @@ section h3 {
 }
 #sessions .label::first-letter {
   text-transform: uppercase;
+}
+
+.usa-label, .usa-label-big {
+  background-color: #0071bc;
 }
 
 @media screen and (max-width: 500px) {
@@ -857,7 +834,9 @@ g.axis .tick text {
 }
 .time-series text.label {
   fill: #323a45;
-  font-size: 0.6rem;
+  font-size: 10px;
+  transform: rotate(45deg) translateY(-10px) translateX(10px);
+  font-weight: bold;
 }
 
 #site-wide-alert {
@@ -910,46 +889,6 @@ a {
   text-decoration: underline;
 }
 
-.select-agency-form {
-  display: flex;
-  gap: 10px;
-  height: 2.5em;
-  flex-wrap: nowrap;
-
-  label {
-    position: absolute;
-    left: -999em;
-    width: 0;
-    margin: 0;
-  }
-}
-
-.select-agency-form-button {
-  margin: 0.2em 0;
-  border: 2px solid #377f9d;
-  background-color: #ccecf2;
-  color: #1b1b1b;
-  font-size: 0.85em;
-
-  /* line-height: 1.5; */
-  border-radius: 0.15rem;
-  text-align: center;
-  /* transition: background-color 200ms; */
-  /* padding: .1rem 1.25rem;
-  height: 2.5rem; */
-}
-
-.select-agency-form-button:hover {
-  background-color: #009ec1;
-  color: #1b1b1b;
-  border: 1px solid #1b1b1b;
-}
-
-.select-agency-form-button:focus {
-  box-shadow: none;
-  outline: 2px solid #0186a2;
-}
-
 #chart_windows {
   display: flex;
   justify-content: flex-end;
@@ -957,4 +896,63 @@ a {
 
 .windows-div {
   flex-basis: 85%;
+}
+
+.bar rect {
+  fill: #0066cc; /* Ensure this color has at least 4.5:1 contrast ratio with background */
+}
+.axis text {
+  fill: #333333; /* Ensure readable text */
+}
+
+figure#time_series figcaption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.sr-only {
+  position: absolute;
+  left: -999em;
+}
+
+.tooltip {
+  font-size: 12px;
+  color: #ffffff;
+  border-radius: 3px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+.tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -5px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: black transparent transparent transparent;
+}
+
+.focus-info {
+  background-color: #f5f5f5;
+  padding: 10px;
+  border-radius: 4px;
+  margin: 20px 25px;
+  text-align: center;
+  font-weight: bold;
+  min-height: 24px;
+}
+
+.summary {
+  margin-top: 20px;
+  margin-bottom: 20px;
+  text-align: center;
+  font-size: 14px;
+  color: #666;
 }

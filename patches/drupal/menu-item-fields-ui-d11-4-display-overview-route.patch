@@ -1,0 +1,13 @@
+diff --git a/modules/menu_item_fields_ui/src/Routing/RouteSubscriber.php b/modules/menu_item_fields_ui/src/Routing/RouteSubscriber.php
+index 48d8f17..a81bb04 100644
+--- a/modules/menu_item_fields_ui/src/Routing/RouteSubscriber.php
++++ b/modules/menu_item_fields_ui/src/Routing/RouteSubscriber.php
+@@ -26,6 +26,8 @@ class RouteSubscriber extends RouteSubscriberBase {
+       'entity.entity_form_display.menu_link_content.form_mode',
+       'entity.entity_view_display.menu_link_content.default',
+       'entity.entity_view_display.menu_link_content.view_mode',
++      // New default overview as of Drupal 11.4.
++      'entity.entity_view_display_overview.menu_link_content',
+       // Field group module does not detect the bundle of the entity.
+       'field_ui.field_group_add_menu_link_content.display',
+       'field_ui.field_group_add_menu_link_content.display.view_mode',
