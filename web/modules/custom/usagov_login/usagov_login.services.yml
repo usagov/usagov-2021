@@ -4,3 +4,8 @@ services:
     arguments: ['@current_route_match', '@entity_type.manager']
     tags:
       - { name: event_subscriber }
+  # NIST 800-53: AC-3 - Access Enforcement; AC-6 - Least Privilege.
+  usagov_login.jsonapi_user_route_subscriber:
+    class: Drupal\usagov_login\RouteSubscriber\JsonApiUserRouteSubscriber
+    tags:
+      - { name: event_subscriber }
