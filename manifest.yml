@@ -120,6 +120,61 @@ applications:
       allow 52.22.251.194;
       allow 52.70.135.185;
 
+    JSONAPI_IP_ALLOWED: |
+      # IPv4 addresses that may use the CMS JSON:API (/jsonapi): the Salesforce Contact Center
+      # integration and GSA. Everyone else gets a 403, even where IP_ALLOW_ALL_CMS=1. IPv6
+      # clients are checked against IPV6_ALLOWED. When Salesforce addresses change, update
+      # them here and in IP_ALLOWED.
+      # NIST 800-53: AC-3 - Access Enforcement; SC-7 - Boundary Protection
+
+      # GSA CIDR Block
+      allow 159.142.0.0/16;
+
+      # ZScaler "edge" addresses; sometimes GSA linux clients come through on these
+      allow 136.226.4.0/23;
+      allow 136.226.6.0/23;
+      allow 136.226.8.0/23;
+      allow 136.226.10.0/23;
+      allow 136.226.12.0/23;
+      allow 136.226.14.0/23;
+      allow 136.226.16.0/23;
+      allow 136.226.18.0/23;
+      allow 136.226.20.0/23;
+      allow 136.226.22.0/24;
+      allow 165.225.3.0/24;
+      allow 165.225.46.0/24;
+      allow 165.225.48.0/24;
+
+      # Salesforce GovCloud:
+      allow 96.43.153.8;
+      allow 96.43.152.8;
+      allow 52.61.131.34;
+      allow 52.61.135.34;
+
+      # US-East IPs from Salesforce Public Cloud:
+      allow 3.225.240.254/32;
+      allow 18.204.28.162/32;
+      allow 18.214.12.209/32;
+      allow 34.202.86.120/32;
+      allow 34.204.111.166/32;
+      allow 52.44.156.44/32;
+
+      # US-West IPs from Salesforce Public Cloud:
+      allow 44.233.69.21/32;
+      allow 44.237.79.66/32;
+      allow 52.36.20.11/32;
+      allow 35.80.213.208/32;
+      allow 35.161.141.162/32;
+      allow 44.234.249.148/32;
+
+      # Connections from Salesforce in the US:
+      allow 3.225.151.145;
+      allow 18.211.105.61;
+      allow 34.197.58.108;
+      allow 52.3.16.30;
+      allow 52.22.251.194;
+      allow 52.70.135.185;
+
     IPV6_ALLOWED: |
       # GSA IPv6 blocks and addresses:
       2607:6540:2000:800::/64
