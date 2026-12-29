@@ -141,6 +141,37 @@ if [ $BAD_ADDRESS_PRESENT != 0 ]; then
   however those addresses will not be present in the allowed list, so this should be investigated ASAP."
 fi
 
+# Addresses that may use the CMS JSON:API, as nginx geo entries for
+# snippets/cms-jsonapi-restrict.conf.tmpl. IPv4 comes from JSONAPI_IP_ALLOWED;
+# IPv6 reuses IPV6_ALLOWED. IP_ALLOW_ALL_CMS does not affect this list, and an
+# empty list refuses everyone.
+# NIST 800-53: AC-3 - Access Enforcement; SC-7 - Boundary Protection
+JSONAPI_GEO_ENTRIES=""
+JSONAPI_IPV4_COUNT=0
+JSONAPI_IPV6_COUNT=0
+JSONAPI_IPS=$(echo "${JSONAPI_IP_ALLOWED:-}" | sed -r 's/#.*$//; s/[^0-9.,;\/]//g' | tr ',;' '  ')
+for ip in $JSONAPI_IPS; do
+  if valid_ip "$ip" || valid_cidr "$ip"; then
+    JSONAPI_GEO_ENTRIES+=$'\n    '"$ip 1;"
+    ((++JSONAPI_IPV4_COUNT))
+  else
+    echo "JSONAPI_IP_ALLOWED WARNING: ignoring invalid IPV4 address: $ip"
+  fi
+done
+JSONAPI_IPV6S=$(echo "${IPV6_ALLOWED:-}" | sed -r 's/#.*$//; s/[^0-9A-Za-z:\/ ,;]//g' | tr ',;' '  ')
+for ip in $JSONAPI_IPV6S; do
+  # Invalid entries were already reported by the IPV6_ALLOWED check above.
+  if valid_ipv6 "$ip" || valid_ipv6_cidr "$ip"; then
+    JSONAPI_GEO_ENTRIES+=$'\n    '"$ip 1;"
+    ((++JSONAPI_IPV6_COUNT))
+  fi
+done
+export JSONAPI_GEO_ENTRIES
+echo "JSONAPI_IP_ALLOWED: $JSONAPI_IPV4_COUNT IPv4 and $JSONAPI_IPV6_COUNT IPv6 entries may use the CMS JSON:API"
+if [ "$JSONAPI_IPV4_COUNT" -eq 0 ]; then
+  echo "JSONAPI_IP_ALLOWED WARNING: no valid IPv4 entries; the Contact Center integration will be refused with 403."
+fi
+
 export IPS_ALLOWED_WWW="$IPS_ALLOWED"
 export IPS_ALLOWED_CMS="$IPS_ALLOWED"
 

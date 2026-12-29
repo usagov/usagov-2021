@@ -1,0 +1,42 @@
+# Restricts the CMS JSON:API to the Salesforce Contact Center integration and
+# GSA addresses (USAGOV-3032). Included at http level by conf.d/default.conf;
+# the cms server block (:8882) returns 403 when $cms_jsonapi_denied is 1.
+#
+# NIST 800-53: AC-3 - Access Enforcement
+# NIST 800-53: AC-4 - Information Flow Enforcement
+# NIST 800-53: SC-7 - Boundary Protection
+#
+# This is separate from the CMS allowlist (ip-restrict-cms.conf) and applies
+# even where IP_ALLOW_ALL_CMS=1, i.e. on stage and prod.
+#
+# docker-entrypoint-waf.sh fills in the entries from JSONAPI_IP_ALLOWED and
+# IPV6_ALLOWED (manifest.yml). With no entries, every client is refused.
+# Loopback and private ranges are left out on purpose: $remote_addr is only
+# internal here if the client address could not be determined.
+geo $cms_jsonapi_ip_allowed {
+    default 0;
+    ${JSONAPI_GEO_ENTRIES}
+}
+
+# Matches "jsonapi" anywhere in the path (not the query string), ignoring case
+# and with any character percent-encoded. "%(?:25)*" covers repeated encoding:
+# Drupal decodes the path twice, so /%6asonapi and /%256asonapi both reach
+# JSON:API. Matching anywhere covers /es/jsonapi, //jsonapi and
+# /index.php/jsonapi; it also covers /admin/config/services/jsonapi.
+map $cf_forwarded_uri $cms_jsonapi_in_forwarded {
+    default 0;
+    "~*^[^?]*(?:j|%(?:25)*[46]a)(?:s|%(?:25)*[57]3)(?:o|%(?:25)*[46]f)(?:n|%(?:25)*[46]e)(?:a|%(?:25)*[46]1)(?:p|%(?:25)*[57]0)(?:i|%(?:25)*[46]9)" 1;
+}
+
+# The request line needs the same check. If X-CF-Forwarded-Url has no path,
+# $cf_forwarded_uri is empty and proxy_pass sends the request line's URI
+# upstream instead. Keep this pattern identical to the one above.
+map $request_uri $cms_jsonapi_in_request {
+    default 0;
+    "~*^[^?]*(?:j|%(?:25)*[46]a)(?:s|%(?:25)*[57]3)(?:o|%(?:25)*[46]f)(?:n|%(?:25)*[46]e)(?:a|%(?:25)*[46]1)(?:p|%(?:25)*[57]0)(?:i|%(?:25)*[46]9)" 1;
+}
+
+map "$cms_jsonapi_in_forwarded$cms_jsonapi_in_request:$cms_jsonapi_ip_allowed" $cms_jsonapi_denied {
+    default 0;
+    "~^(1.|.1):0$" 1;
+}
