@@ -1,15 +1,198 @@
 /*
 USWDS Variables
 */
+
+/*
+----------------------------------------
+TRIMMED UTILITY OUTPUT -- READ THIS IF A
+USWDS UTILITY CLASS "DOES NOTHING"
+----------------------------------------
+We don't generate every USWDS utility class. With everything on, utilities
+were ~600 KB of an 850 KB stylesheet, and a typical page used ~4% of it.
+The settings below (the "UTILITY OUTPUT" block) turn off:
+
+  - Color utilities in the full system palette, except text color.
+    bg-*, border-*, and underline-* colors use the theme/state/basic/grayscale
+    tokens (bg-primary, border-base-lighter, bg-gray-5, ...) plus the
+    system families listed in the palette settings below.
+    text-* keeps every system color, because editors pick icon-list colors
+    from the uswds_colors taxonomy and the template prints text-<term name>.
+  - hover: variants of color utilities, and most responsive (tablet:,
+    desktop:, ...) variants. margin, padding, width, display, and the
+    layout grid keep their responsive variants.
+  - underline-* colors and outline utilities entirely.
+
+A class that isn't generated fails silently: the browser just ignores it.
+To catch that:
+  - CI runs `php scripts/css-class-check.php` against templates, modules,
+    and config after compiling this theme. It fails the build when a USWDS
+    class (usa-*, utilities, grid-*) is used but missing from styles.css.
+  - `bin/css-class-check content` runs the same check against CKEditor/body
+    content and editor-entered class fields in the database.
+
+To turn something back on, edit the matching setting below and rebuild.
+Every *-settings map must list all six keys (output, responsive, active,
+focus, hover, visited). USWDS treats a missing key as false, so a partial
+map turns the whole utility off.
+Settings reference: https://designsystem.digital.gov/utilities/
+----------------------------------------
+*/
+
 // $theme-prefix-separator: "--";
 @use "uswds-core" with (
   $theme-image-path: "../assets/img",
 
+  /*
+  ----------------------------------------
+  UTILITY OUTPUT (see the comment at the top of this file)
+  ----------------------------------------
+  */
+
+  // Colors for bg-*, border-*, text-*, and underline-*.
+  $global-color-palettes: (
+    "palette-color-default",
+  ),
+  // text-*: every system color (uswds_colors taxonomy, see above).
   $color-palettes: (
     "palette-color",
   ),
-  $global-color-palettes: (
-    "palette-color",
+  // bg-gray-4 is used in content.
+  $background-color-palettes: (
+    "palette-color-system-gray",
+  ),
+  // border-cyan-10 is used by the question box blocks.
+  $border-color-palettes: (
+    "palette-color-system-cyan",
+  ),
+
+  $background-color-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  // hover:border is used by the modal close button.
+  $border-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: true,
+    visited: false,
+  ),
+  $border-color-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $border-radius-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $box-shadow-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $color-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $font-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $font-weight-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $justify-content-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $line-height-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $measure-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $order-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $outline-settings: (
+    output: false,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $outline-color-settings: (
+    output: false,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $text-decoration-settings: (
+    output: true,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
+  ),
+  $text-decoration-color-settings: (
+    output: false,
+    responsive: false,
+    active: false,
+    focus: false,
+    hover: false,
+    visited: false,
   ),
   $theme-utility-breakpoints: (
     'card':              false,   // 160px
