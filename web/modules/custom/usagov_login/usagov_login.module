@@ -6,7 +6,10 @@
  *
  */
 
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
@@ -104,4 +107,45 @@ function usagov_login_user_update(UserInterface $account): void {
       "User {$user_performed_on} ({$user_performed_named}) was {$action} by user {$uid} ({$uname})."
     );
   }
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_access() for user entities.
+ *
+ * Core lets anyone see a user's label ("view label"), so JSON:API serves a
+ * label-only user object, with display_name, to visitors who may not view the
+ * account itself. That happens through the user resource and also through any
+ * reference to a user from another resource: /jsonapi/node/{type}/{uuid}/uid,
+ * ?include=uid, revision_uid and so on. On JSON:API routes this denies
+ * "view label" to anyone without "access user profiles", so JSON:API omits
+ * those users from the response instead of serving their names.
+ *
+ * Other routes are unaffected, so author names rendered in Drupal pages keep
+ * working. Those results never share a cache entry with JSON:API ones: the
+ * entity access cache lasts one request, and JSON:API does not use the render
+ * cache.
+ *
+ * NIST 800-53: AC-3 - Access Enforcement.
+ * NIST 800-53: AC-6 - Least Privilege.
+ *
+ * @see \Drupal\usagov_login\RouteSubscriber\JsonApiUserRouteSubscriber
+ * @see \Drupal\jsonapi\Access\EntityAccessChecker::checkEntityAccess()
+ */
+function usagov_login_user_access(UserInterface $entity, string $operation, AccountInterface $account): AccessResultInterface {
+  if ($operation !== 'view label') {
+    return AccessResult::neutral();
+  }
+
+  // Every JSON:API route has this default; the class constant isn't used
+  // because this module doesn't depend on jsonapi.
+  // @see \Drupal\jsonapi\Routing\Routes::JSON_API_ROUTE_FLAG_KEY
+  $route = \Drupal::routeMatch()->getRouteObject();
+  if (!$route || !$route->getDefault('_is_jsonapi')) {
+    return AccessResult::neutral();
+  }
+
+  return AccessResult::forbiddenIf(
+    !$account->hasPermission('access user profiles'),
+    'The "access user profiles" permission is required to view user accounts.'
+  )->cachePerPermissions();
 }
