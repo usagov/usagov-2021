@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0b782fe58f33ec4c9ff169a22aa17b30",
+    "content-hash": "4ac302461017f942435d57461fb72206",
     "packages": [
         {
             "name": "asm89/stack-cors",
@@ -4439,29 +4439,26 @@
         },
         {
             "name": "drupal/menu_item_fields",
-            "version": "1.11.0",
+            "version": "2.1.1",
             "source": {
                 "type": "git",
                 "url": "https://git.drupalcode.org/project/menu_item_fields.git",
-                "reference": "8.x-1.11"
+                "reference": "2.1.1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://ftp.drupal.org/files/projects/menu_item_fields-8.x-1.11.zip",
-                "reference": "8.x-1.11",
-                "shasum": "bdb1fc4e355e3d7172b72ebb3faf157b78308284"
+                "url": "https://ftp.drupal.org/files/projects/menu_item_fields-2.1.1.zip",
+                "reference": "2.1.1",
+                "shasum": "309f33a2952b6d389be53a76883b683f94cdec95"
             },
             "require": {
-                "drupal/core": "^10 || ^11"
-            },
-            "require-dev": {
-                "upstreamable/md-to-html": "^1.0"
+                "drupal/core": "^11.2 || ^12"
             },
             "type": "drupal-module",
             "extra": {
                 "drupal": {
-                    "version": "8.x-1.11",
-                    "datestamp": "1723290860",
+                    "version": "2.1.1",
+                    "datestamp": "1784035054",
                     "security-coverage": {
                         "status": "covered",
                         "message": "Covered by Drupal's security advisory policy"
@@ -4469,14 +4466,6 @@
                 }
             },
             "notification-url": "https://packages.drupal.org/8/downloads",
-            "scripts": {
-                "md-to-html": [
-                    "MdToHtml\\composer\\ScriptHandler::transform"
-                ],
-                "generate-readme": [
-                    "@md-to-html --remove-first-line README.md README.html"
-                ]
-            },
             "license": [
                 "GPL-2.0-or-later"
             ],
@@ -4486,13 +4475,12 @@
                     "homepage": "https://www.drupal.org/user/408170"
                 }
             ],
-            "description": "Makes the menu link content entity type fieldable",
+            "description": "Makes the menu link content entity type fieldable.",
             "homepage": "https://www.drupal.org/project/menu_item_fields",
             "support": {
-                "source": "https://gitlab.com/upstreamable/drupal-item-fields",
-                "issues": "https://gitlab.com/upstreamable/drupal-item-fields/issues"
+                "source": "https://git.drupalcode.org/project/menu_item_fields"
             },
-            "published-time": "2024-08-10T11:54:15+00:00"
+            "published-time": "2026-07-14T13:17:13+00:00"
         },
         {
             "name": "drupal/new_relic_rpm",
