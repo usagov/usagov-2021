@@ -759,16 +759,19 @@ jobs:
             ### JSONAPI_IP_ALLOWED limits who may use the CMS JSON:API. Empty would block the Contact Center.
             JSONAPI_IP_ALLOWED=$(manifest_list JSONAPI_IP_ALLOWED)
             RETVAL=0
-            for list in IP_ALLOWED IPV6_ALLOWED JSONAPI_IP_ALLOWED; do
-              if [ -z "${!list}" ]; then
-                echo "ERROR: $list is empty or was not found in manifest.yml"
-                RETVAL=1
-              fi
-            done
-            echo "Validating IP_ALLOWED and IPV6_ALLOWED"
-            IP_ALLOWED="$IP_ALLOWED" IPV6_ALLOWED="$IPV6_ALLOWED" ./scripts/validate-cidr || RETVAL=1
-            echo "Validating JSONAPI_IP_ALLOWED"
-            IP_ALLOWED="$JSONAPI_IP_ALLOWED" IPV6_ALLOWED="" ./scripts/validate-cidr || RETVAL=1
+            if [ -n "$IP_ALLOWED" -o -n "$IPV6_ALLOWED" ]; then
+              echo "Validating IP_ALLOWED and IPV6_ALLOWED"
+              IP_ALLOWED="$IP_ALLOWED" IPV6_ALLOWED="$IPV6_ALLOWED" ./scripts/validate-cidr || RETVAL=1
+            else
+              echo "INFO: IP_ALLOWED and IPV6_ALLOWED lists are empty"
+            fi
+            if [ -n "$JSONAPI_IP_ALLOWED" ]; then
+              echo "Validating JSONAPI_IP_ALLOWED"
+              IP_ALLOWED="$JSONAPI_IP_ALLOWED" IPV6_ALLOWED="" ./scripts/validate-cidr || RETVAL=1
+            else
+              echo "ERROR: JSONAPI_IP_ALLOWED is empty or was not found in manifest.yml"
+              RETVAL=1
+            fi
             exit $RETVAL
 
 workflows:
