@@ -765,7 +765,7 @@ jobs:
               echo "INFO: IP_ALLOWED and/or IPV6_ALLOWED lists are empty"
             fi
             ### JSONAPI_IP_ALLOWED limits who may use the CMS JSON:API. Empty would block the Contact Center.
-            JSONAPI_IP_ALLOWED=$(python3 -c 'import yaml; print(next(a for a in yaml.safe_load(open("manifest.yml"))["applications"] if a["name"] == "waf")["env"].get("JSONAPI_IP_ALLOWED", ""))')
+            JSONAPI_IP_ALLOWED=$(awk '/^    JSONAPI_IP_ALLOWED:/ {f=1; next} f && /^ ? ? ? ?[^ ]/ {exit} f' manifest.yml)
             if [ -n "$JSONAPI_IP_ALLOWED" ]; then
               IPV6_ALLOWED="" ./scripts/validate-cidr "$JSONAPI_IP_ALLOWED" || RETVAL=1
             else
