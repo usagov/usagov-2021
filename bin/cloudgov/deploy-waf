@@ -76,7 +76,7 @@ fi
 
 # Space-specific configuration. Prod gets multiple instances.
 # IP_ALLOW_ALL_CMS should be set to 0 to restrict access to the CMS  to IP_ALLOWED
-# (defined elsewhere, includes GSA firewall and Salesforce automation), 1 to allow all.
+# (defined in manifest.yml, includes GSA firewall), 1 to allow all.
 # IP_ALLOW_ALL_WWW does the same, but for the static site.
 instances="-i 1"
 IP_ALLOW_ALL_CMS=0
