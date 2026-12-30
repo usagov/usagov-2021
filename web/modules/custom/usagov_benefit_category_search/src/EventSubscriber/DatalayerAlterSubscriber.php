@@ -41,7 +41,10 @@ class DatalayerAlterSubscriber implements EventSubscriberInterface {
         // Provide list of categories for this page to GTM via taxonomy-data.
         if ($terms = $node->field_benefits_category->referencedEntities()) {
           $event->datalayer['hasBenefitCategory'] = TRUE;
-          $benefitCategories = array_map(fn(Term $term) => $term->getName(), $terms);
+          $benefitCategories = array_map(
+            fn(Term $term) => htmlspecialchars($term->getName(), ENT_QUOTES, 'UTF-8'),
+            $terms,
+          );
           $event->datalayer['benefitCategories'] = implode('; ', $benefitCategories);
         }
       }
