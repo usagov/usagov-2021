@@ -371,13 +371,30 @@ $settings['update_free_access'] = FALSE;
  * Be aware, however, that it is likely that this would allow IP
  * address spoofing unless more advanced precautions are taken.
  */
-# $settings['reverse_proxy'] = TRUE;
+$settings['reverse_proxy'] = TRUE;
 
 /**
  * Specify every reverse proxy IP address in your environment.
  * This setting is required if $settings['reverse_proxy'] is TRUE.
  */
-# $settings['reverse_proxy_addresses'] = ['a.b.c.d', ...];
+// USAGov: on cloud.gov, WAF traffic reaches the CMS with
+//   X-Forwarded-For: <client>, 127.0.0.1, <cloud.gov egress IP>, 127.0.0.1
+// Drupal skips these addresses from the right and takes the first one it does
+// not trust, so anything a client puts in the header itself is ignored. Keep
+// this in step with set_real_ip_from in .docker/src-waf/etc/nginx/nginx.conf.tmpl.
+// NIST 800-53: AU-3 - Content of Audit Records
+// NIST 800-53: AC-7 - Unsuccessful Logon Attempts
+$settings['reverse_proxy_addresses'] = [
+  // The cloud.gov router's internal route-service hop.
+  '127.0.0.1',
+  // The cloud.gov container network, which the WAF connects from.
+  '10.255.0.0/16',
+  // The cloud.gov egress addresses. The router leaves and re-enters cloud.gov
+  // to reach the WAF. See
+  // https://docs.cloud.gov/platform/management/static-egress/.
+  '52.222.122.97',
+  '52.222.123.172',
+];
 
 /**
  * Reverse proxy trusted headers.
@@ -407,7 +424,10 @@ $settings['update_free_access'] = FALSE;
  * @see \Symfony\Component\HttpFoundation\Request::HEADER_FORWARDED
  * @see \Symfony\Component\HttpFoundation\Request::setTrustedProxies
  */
-# $settings['reverse_proxy_trusted_headers'] = \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_ALL | \Symfony\Component\HttpFoundation\Request::HEADER_FORWARDED;
+// USAGov: must be set. If it is not, Drupal also trusts Forwarded and
+// X-Forwarded-Host, -Port and -Proto, some of which clients can send unaltered.
+// NIST 800-53: SI-10 - Information Input Validation
+$settings['reverse_proxy_trusted_headers'] = \Symfony\Component\HttpFoundation\Request::HEADER_X_FORWARDED_FOR;
 
 
 /**
